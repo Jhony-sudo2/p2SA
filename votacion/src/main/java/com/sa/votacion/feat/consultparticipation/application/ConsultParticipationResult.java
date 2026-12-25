@@ -1,0 +1,9 @@
+package com.sa.votacion.feat.consultparticipation.application;
+
+import java.util.List;
+
+public record ConsultParticipationResult(Long electionId, List<ParticipationMetricData> metrics) {
+  public ConsultParticipationResult {
+    metrics = List.copyOf(metrics);
+  }
+}
