@@ -1,0 +1,138 @@
+spring:
+  application:
+    name: elecciones
+  config:
+    import: optional:file:.env[.properties]
+  # Toma SPRING_PROFILES_ACTIVE tambien del .env (p. ej. demo al ejecutar con mvnw spring-boot:run).
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:default}
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 1
+    default-schema: public
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/elecciones}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+
+  jpa:
+    mapping-resources: META-INF/orm.xml
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 12MB
+
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.starttls.enable]": true
+      "[mail.smtp.starttls.required]": true
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+
+  # ==========================================
+  # CONFIGURACIÓN OAUTH2 CLIENT - RENAP
+  # ==========================================
+  security:
+    oauth2:
+      client:
+        registration:
+          renap:
+            provider: renap
+            client-id: ${RENAP_CLIENT_ID:}
+            client-secret: ${RENAP_CLIENT_SECRET:}
+            client-authentication-method: client_secret_basic
+            authorization-grant-type: client_credentials
+            scope:
+              - territories:read
+              - citizens:read
+
+        provider:
+          renap:
+            token-uri: https://citizen-registry-api.leohasa.com/renap/api/oauth2/token
+
+# ==========================================
+# CONFIGURACIÓN JWT DE TU APLICACIÓN
+# ==========================================
+security:
+  jwt:
+    secret-key: ${JWT_SECRET_KEY:}
+    expiration-time: 3600000
+
+# ==========================================
+# CONFIGURACIÓN DE INTEGRACIÓN RENAP
+# ==========================================
+integrations:
+  renap:
+    base-url: https://citizen-registry-api.leohasa.com/renap/api/v1
+    connect-timeout: 3s
+    read-timeout: ${RENAP_READ_TIMEOUT:8s}
+
+# ==========================================
+# SWAGGER
+# ==========================================
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+
+# ==========================================
+# SERVIDOR
+# ==========================================
+server:
+  servlet:
+    context-path: /api
+
+storage:
+  provider: ${STORAGE_PROVIDER:local}
+  local:
+    directory: ${STORAGE_DIRECTORY:./uploads}
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    access-key: ${MINIO_ROOT_USER:}
+    secret-key: ${MINIO_ROOT_PASSWORD:}
+    public-bucket: ${MINIO_PUBLIC_BUCKET:elecciones-public}
+    private-bucket: ${MINIO_PRIVATE_BUCKET:elecciones-private}
+
+app:
+  bootstrap:
+    enabled: ${INITIAL_USERS_ENABLED:false}
+    users:
+      - role: ADMIN
+        cui: ${INITIAL_ADMIN_CUI:}
+        email: ${INITIAL_ADMIN_EMAIL:}
+        password: ${INITIAL_ADMIN_PASSWORD:}
+        name: ${INITIAL_ADMIN_NAME:}
+        last-name: ${INITIAL_ADMIN_LAST_NAME:}
+        birth-date: ${INITIAL_ADMIN_BIRTH_DATE:}
+      - role: REVIEWER
+        cui: ${INITIAL_REVIEWER_1_CUI:}
+        email: ${INITIAL_REVIEWER_1_EMAIL:}
+        password: ${INITIAL_REVIEWER_1_PASSWORD:}
+        name: ${INITIAL_REVIEWER_1_NAME:}
+        last-name: ${INITIAL_REVIEWER_1_LAST_NAME:}
+        birth-date: ${INITIAL_REVIEWER_1_BIRTH_DATE:}
+      - role: REVIEWER
+        cui: ${INITIAL_REVIEWER_2_CUI:}
+        email: ${INITIAL_REVIEWER_2_EMAIL:}
+        password: ${INITIAL_REVIEWER_2_PASSWORD:}
+        name: ${INITIAL_REVIEWER_2_NAME:}
+        last-name: ${INITIAL_REVIEWER_2_LAST_NAME:}
+        birth-date: ${INITIAL_REVIEWER_2_BIRTH_DATE:}

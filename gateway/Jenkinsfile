@@ -1,0 +1,55 @@
+pipeline {
+    agent any
+    environment {
+        DOCKER_IMAGE = "gateway"
+        DOCKER_CREDENTIALS = 'dockerhub-creds'
+        DOCKER_USERNAME = 'yefrigv'
+    }
+    stages {
+        
+        stage('Checkout') {
+             steps {
+                git branch: "main", credentialsId: 'github-creds', url: 'https://github.com/Grupo-3-AyD2/gateway.git'
+            }
+          
+        }
+        stage('Run Tests') {
+            steps {
+                sh './mvnw clean test'
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                
+                sh "docker build -t ${DOCKER_USERNAME}/${DOCKER_IMAGE}:${BUILD_NUMBER} ."
+                
+            }
+        }
+
+    
+        stage('Push Docker Image to Docker Hub') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: "${DOCKER_CREDENTIALS}", usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
+                    sh """
+                        echo $DOCKER_PASS | docker login -u $DOCKER_USER --password-stdin
+                        docker push ${DOCKER_USER}/${DOCKER_IMAGE}:${BUILD_NUMBER}
+                    """
+                }
+            }
+        }
+
+        
+        stage('Deploy Backend') {
+            steps {
+                sh '''
+                    cd /home/ubuntu/backend/gateway
+                    echo VERSION=${BUILD_NUMBER} > .env
+                    docker compose pull
+                    docker compose down
+                    docker compose up -d
+                '''
+            }
+        }
+    }
+}
