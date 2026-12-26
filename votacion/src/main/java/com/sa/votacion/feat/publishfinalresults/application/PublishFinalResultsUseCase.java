@@ -1,22 +1,22 @@
 package com.sa.votacion.feat.publishfinalresults.application;
 
-import com.sa.elecciones.elections.application.api.IElection;
-import com.sa.elecciones.elections.application.model.ElectionData;
-import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.votacion.application.exception.VotacionesConflictException;
 import com.sa.votacion.application.exception.VotacionesNotFoundException;
+import com.sa.votacion.application.model.ElectionData;
+import com.sa.votacion.application.port.out.IElectionQueryRepository;
 import com.sa.votacion.application.port.out.IElectionResultsRepository;
+import com.sa.votacion.domain.ElectionState;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PublishFinalResultsUseCase {
-  private final IElection electionService;
+  private final IElectionQueryRepository electionRepository;
   private final IElectionResultsRepository resultsRepository;
 
   public PublishFinalResultsUseCase(
-      IElection electionService, IElectionResultsRepository resultsRepository) {
-    this.electionService = electionService;
+      IElectionQueryRepository electionRepository, IElectionResultsRepository resultsRepository) {
+    this.electionRepository = electionRepository;
     this.resultsRepository = resultsRepository;
   }
 
@@ -25,7 +25,7 @@ public class PublishFinalResultsUseCase {
     if (command == null || command.electionId() == null || command.publicationDate() == null) {
       throw new IllegalArgumentException("Election id and publication date are required");
     }
-    ElectionData election = electionService.findElectionByIdForUpdate(command.electionId())
+    ElectionData election = electionRepository.findElectionByIdForUpdate(command.electionId())
         .orElseThrow(() -> new VotacionesNotFoundException("Election not found"));
     if (election.state() != ElectionState.CERRADA) {
       throw new VotacionesConflictException("Final results can only be published for a closed election");

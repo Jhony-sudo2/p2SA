@@ -1,6 +1,6 @@
 package com.sa.votacion.application.model;
 
-import com.sa.elecciones.elections.domain.PublicOffice;
+import com.sa.votacion.domain.PublicOffice;
 
 public record BallotSelectionData(
     PublicOffice publicOffice,

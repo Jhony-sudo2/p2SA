@@ -1,7 +1,8 @@
 package com.sa.votacion.feat.publishpreliminaryresults.web;
 
-import com.sa.elecciones.shared.decorators.RequireRole;
 import com.sa.votacion.feat.publishpreliminaryresults.application.PublishPreliminaryResultsUseCase;
+import com.transportes.common_security.decorators.RequireRole;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;

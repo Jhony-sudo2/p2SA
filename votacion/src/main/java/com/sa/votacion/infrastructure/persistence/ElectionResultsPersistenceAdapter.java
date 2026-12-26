@@ -1,6 +1,6 @@
 package com.sa.votacion.infrastructure.persistence;
 
-import com.sa.elecciones.elections.domain.PublicOffice;
+import com.sa.votacion.domain.PublicOffice;
 import com.sa.votacion.application.model.ElectionResultData;
 import com.sa.votacion.application.model.ElectionResultDetailData;
 import com.sa.votacion.application.port.out.IElectionResultsRepository;

@@ -1,7 +1,8 @@
 package com.sa.votacion.feat.castvote.web;
 
-import com.sa.elecciones.shared.errors.InvalidUserException;
 import com.sa.votacion.feat.castvote.application.CastVoteUseCase;
+import com.transportes.common_security.exceptions.InvalidUserException;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;

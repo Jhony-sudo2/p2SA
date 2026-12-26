@@ -1,12 +1,12 @@
 package com.sa.votacion.feat.consultfinalresults.application;
 
-import com.sa.elecciones.elections.application.api.IElection;
-import com.sa.elecciones.elections.application.model.ElectionData;
-import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.votacion.application.exception.VotacionesNotFoundException;
+import com.sa.votacion.application.model.ElectionData;
 import com.sa.votacion.application.model.ElectionResultData;
 import com.sa.votacion.application.model.PublishedElectionResultsData;
+import com.sa.votacion.application.port.out.IElectionQueryRepository;
 import com.sa.votacion.application.port.out.IElectionResultsRepository;
+import com.sa.votacion.domain.ElectionState;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
@@ -14,12 +14,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ConsultFinalResultsUseCase {
-  private final IElection electionService;
+  private final IElectionQueryRepository electionRepository;
   private final IElectionResultsRepository resultsRepository;
 
   public ConsultFinalResultsUseCase(
-      IElection electionService, IElectionResultsRepository resultsRepository) {
-    this.electionService = electionService;
+      IElectionQueryRepository electionRepository, IElectionResultsRepository resultsRepository) {
+    this.electionRepository = electionRepository;
     this.resultsRepository = resultsRepository;
   }
 
@@ -28,7 +28,7 @@ public class ConsultFinalResultsUseCase {
     if (query == null || query.electionId() == null) {
       throw new IllegalArgumentException("Election id is required");
     }
-    ElectionData election = electionService.findElectionById(query.electionId())
+    ElectionData election = electionRepository.findElectionById(query.electionId())
         .orElseThrow(() -> new VotacionesNotFoundException("Election not found"));
     if (election.state() != ElectionState.PUBLICADA) {
       throw new VotacionesNotFoundException("Final results have not been published");

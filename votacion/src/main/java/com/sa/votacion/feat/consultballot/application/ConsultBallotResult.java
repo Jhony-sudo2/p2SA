@@ -1,6 +1,6 @@
 package com.sa.votacion.feat.consultballot.application;
 
-import com.sa.elecciones.elections.application.model.CandidacyData;
+import com.sa.votacion.application.model.CandidacyData;
 import java.util.List;
 
 public record ConsultBallotResult(

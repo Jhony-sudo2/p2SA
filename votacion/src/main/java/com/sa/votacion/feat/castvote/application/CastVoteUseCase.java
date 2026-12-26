@@ -1,16 +1,16 @@
 package com.sa.votacion.feat.castvote.application;
 
-import com.sa.elecciones.elections.application.api.IElection;
-import com.sa.elecciones.elections.application.model.CandidacyData;
-import com.sa.elecciones.elections.application.model.ElectionData;
-import com.sa.elecciones.elections.domain.ElectionState;
-import com.sa.elecciones.elections.domain.PublicOffice;
 import com.sa.votacion.application.exception.VotacionesConflictException;
 import com.sa.votacion.application.exception.VotacionesNotFoundException;
 import com.sa.votacion.application.model.BallotSelectionData;
+import com.sa.votacion.application.model.CandidacyData;
+import com.sa.votacion.application.model.ElectionData;
 import com.sa.votacion.application.model.RegisterElectoralData;
 import com.sa.votacion.application.model.VoterParticipationData;
+import com.sa.votacion.application.port.out.IElectionQueryRepository;
 import com.sa.votacion.application.port.out.IRegistrationQueryRepository;
+import com.sa.votacion.domain.ElectionState;
+import com.sa.votacion.domain.PublicOffice;
 import com.sa.votacion.feat.castvote.application.port.out.ICastVoteRepository;
 import java.util.EnumMap;
 import java.util.List;
@@ -21,15 +21,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CastVoteUseCase {
-  private final IElection electionService;
+  private final IElectionQueryRepository electionRepository;
   private final IRegistrationQueryRepository registrationRepository;
   private final ICastVoteRepository voteRepository;
 
   public CastVoteUseCase(
-      IElection electionService,
+      IElectionQueryRepository electionRepository,
       IRegistrationQueryRepository registrationRepository,
       ICastVoteRepository voteRepository) {
-    this.electionService = electionService;
+    this.electionRepository = electionRepository;
     this.registrationRepository = registrationRepository;
     this.voteRepository = voteRepository;
   }
@@ -40,7 +40,7 @@ public class CastVoteUseCase {
         || command.evaluationDate() == null) {
       throw new IllegalArgumentException("Election, authenticated user and evaluation date are required");
     }
-    ElectionData election = electionService.findElectionByIdForUpdate(command.electionId())
+    ElectionData election = electionRepository.findElectionByIdForUpdate(command.electionId())
         .orElseThrow(() -> new VotacionesNotFoundException("Election not found"));
     if (election.state() != ElectionState.ABIERTA) {
       throw new VotacionesConflictException("Election is not open for voting");
@@ -73,7 +73,7 @@ public class CastVoteUseCase {
       throw new IllegalArgumentException("Exactly one selection for each public office is required");
     }
     Map<PublicOffice, BallotSelectionData> selections = new EnumMap<>(PublicOffice.class);
-    List<CandidacyData> candidacies = electionService.findApprovedCandidaciesByElectionId(electionId);
+    List<CandidacyData> candidacies = electionRepository.findApprovedCandidaciesByElectionId(electionId);
     for (VoteSelectionCommand requested : requestedSelections) {
       if (requested == null || requested.publicOffice() == null || requested.blank() == null) {
         throw new IllegalArgumentException("Every selection requires a public office and blank flag");

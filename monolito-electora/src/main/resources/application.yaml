@@ -136,3 +136,8 @@ app:
         name: ${INITIAL_REVIEWER_2_NAME:}
         last-name: ${INITIAL_REVIEWER_2_LAST_NAME:}
         birth-date: ${INITIAL_REVIEWER_2_BIRTH_DATE:}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}

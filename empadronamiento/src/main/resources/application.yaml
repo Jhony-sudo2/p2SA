@@ -1,3 +1,42 @@
 spring:
   application:
     name: empadronamiento
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: ${HTTP_CONNECT_TIMEOUT_MS:2000}
+            read-timeout: ${HTTP_READ_TIMEOUT_MS:5000}
+  # Cliente OAuth2 de RENAP
+  security:
+    oauth2:
+      client:
+        registration:
+          renap:
+            provider: renap
+            client-id: ${RENAP_CLIENT_ID:}
+            client-secret: ${RENAP_CLIENT_SECRET:}
+            client-authentication-method: client_secret_basic
+            authorization-grant-type: client_credentials
+            scope:
+              - citizens:read
+        provider:
+          renap:
+            token-uri: ${RENAP_TOKEN_URI:https://citizen-registry-api.leohasa.com/renap/api/oauth2/token}
+
+security:
+  jwt:
+    secret-key: ${JWT_SECRET_KEY:}
+    service-token-expiration: 2m
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+
+integrations:
+  renap:
+    base-url: ${RENAP_BASE_URL:https://citizen-registry-api.leohasa.com/renap/api/v1}
+    connect-timeout: 3s
+    read-timeout: ${RENAP_READ_TIMEOUT:8s}

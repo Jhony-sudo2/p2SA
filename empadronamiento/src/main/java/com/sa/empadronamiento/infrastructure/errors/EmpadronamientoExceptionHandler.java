@@ -1,0 +1,37 @@
+package com.sa.empadronamiento.infrastructure.errors;
+
+import com.sa.empadronamiento.application.exception.EmpadronamientoNotFoundException;
+import com.sa.empadronamiento.application.exception.ServiceUnavailableException;
+import jakarta.servlet.http.HttpServletRequest;
+import java.net.URI;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+@Order(Ordered.HIGHEST_PRECEDENCE + 1)
+public class EmpadronamientoExceptionHandler {
+  @ExceptionHandler(EmpadronamientoNotFoundException.class)
+  public ResponseEntity<ProblemDetail> notFound(
+      EmpadronamientoNotFoundException exception, HttpServletRequest request) {
+    return respond(HttpStatus.NOT_FOUND, exception.getMessage(), request);
+  }
+
+  @ExceptionHandler(ServiceUnavailableException.class)
+  public ResponseEntity<ProblemDetail> unavailable(
+      ServiceUnavailableException exception, HttpServletRequest request) {
+    return respond(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), request);
+  }
+
+  private ResponseEntity<ProblemDetail> respond(
+      HttpStatus status, String detail, HttpServletRequest request) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+    problem.setTitle(status.getReasonPhrase());
+    problem.setInstance(URI.create(request.getRequestURI()));
+    return ResponseEntity.status(status).body(problem);
+  }
+}

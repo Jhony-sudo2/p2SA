@@ -1,5 +1,6 @@
 package com.sa.elecciones.shared.errors;
 
+import com.sa.elecciones.users.application.api.UserNotFoundException;
 import com.sa.elecciones.shared.security.errors.InvalidTokenException;
 import com.sa.elecciones.territories.application.exception.TerritoryNotFoundException;
 import com.sa.elecciones.users.application.exception.CuiDisabledException;
@@ -52,6 +53,12 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(TerritoryNotFoundException.class)
   public ResponseEntity<ProblemDetail> handleTerritoryNotFound(
       TerritoryNotFoundException exception, HttpServletRequest request) {
+    return respond(HttpStatus.NOT_FOUND, exception.getMessage(), request);
+  }
+
+  @ExceptionHandler(UserNotFoundException.class)
+  public ResponseEntity<ProblemDetail> handleUserNotFound(
+      UserNotFoundException exception, HttpServletRequest request) {
     return respond(HttpStatus.NOT_FOUND, exception.getMessage(), request);
   }
 

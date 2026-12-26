@@ -1,31 +1,26 @@
 package com.sa.votacion.infrastructure.persistence;
 
-import com.sa.elecciones.elections.domain.PublicOffice;
+import com.sa.votacion.domain.PublicOffice;
 import com.sa.votacion.application.model.BallotSelectionCountData;
 import com.sa.votacion.application.model.BallotSelectionData;
-import com.sa.votacion.application.model.ParticipationCountData;
 import com.sa.votacion.application.model.VoterParticipationData;
 import com.sa.votacion.feat.castvote.application.port.out.ICastVoteRepository;
 import com.sa.votacion.feat.closetally.application.port.out.ICloseAndTallyRepository;
-import com.sa.votacion.feat.consultparticipation.application.port.out.IConsultParticipationRepository;
 import java.util.List;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class VotacionesPersistenceAdapter implements ICastVoteRepository,
-    ICloseAndTallyRepository, IConsultParticipationRepository {
-  private final ElectoralRegistrationJpaRepository registrations;
+    ICloseAndTallyRepository {
   private final VoterParticipationJpaRepository participation;
   private final BallotJpaRepository ballots;
   private final BallotSelectionJpaRepository selections;
 
   public VotacionesPersistenceAdapter(
-      ElectoralRegistrationJpaRepository registrations,
       VoterParticipationJpaRepository participation,
       BallotJpaRepository ballots,
       BallotSelectionJpaRepository selections) {
-    this.registrations = registrations;
     this.participation = participation;
     this.ballots = ballots;
     this.selections = selections;
@@ -61,16 +56,6 @@ public class VotacionesPersistenceAdapter implements ICastVoteRepository,
       ballot.addSelection(selection);
     }
     ballots.saveAndFlush(ballot);
-  }
-
-  @Override
-  @Transactional(readOnly = true)
-  public List<ParticipationCountData> findParticipationCounts(Long electionId) {
-    return registrations.findParticipationCounts(electionId).stream()
-        .map(row -> new ParticipationCountData(
-            row.getDepartmentCode(), row.getMunicipalityCode(),
-            row.getRegisteredVoters(), row.getParticipants()))
-        .toList();
   }
 
   @Override

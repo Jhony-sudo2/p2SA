@@ -1,6 +1,6 @@
 package com.sa.votacion.feat.consultballot.web;
 
-import com.sa.elecciones.shared.errors.InvalidUserException;
+import com.transportes.common_security.exceptions.InvalidUserException;
 import com.sa.votacion.feat.consultballot.application.ConsultBallotUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;

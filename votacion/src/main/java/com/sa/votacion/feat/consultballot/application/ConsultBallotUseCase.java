@@ -1,24 +1,24 @@
 package com.sa.votacion.feat.consultballot.application;
 
-import com.sa.elecciones.elections.application.api.IElection;
-import com.sa.elecciones.elections.application.model.CandidacyData;
-import com.sa.elecciones.elections.domain.PublicOffice;
 import com.sa.votacion.application.exception.VotacionesConflictException;
 import com.sa.votacion.application.exception.VotacionesNotFoundException;
+import com.sa.votacion.application.model.CandidacyData;
 import com.sa.votacion.application.model.RegisterElectoralData;
+import com.sa.votacion.application.port.out.IElectionQueryRepository;
 import com.sa.votacion.application.port.out.IRegistrationQueryRepository;
+import com.sa.votacion.domain.PublicOffice;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ConsultBallotUseCase {
-  private final IElection electionService;
+  private final IElectionQueryRepository electionRepository;
   private final IRegistrationQueryRepository registrationRepository;
 
   public ConsultBallotUseCase(
-      IElection electionService, IRegistrationQueryRepository registrationRepository) {
-    this.electionService = electionService;
+      IElectionQueryRepository electionRepository, IRegistrationQueryRepository registrationRepository) {
+    this.electionRepository = electionRepository;
     this.registrationRepository = registrationRepository;
   }
 
@@ -27,13 +27,13 @@ public class ConsultBallotUseCase {
     if (query == null || query.electionId() == null || query.userId() == null) {
       throw new IllegalArgumentException("Election and authenticated user are required");
     }
-    if (electionService.findElectionById(query.electionId()).isEmpty()) {
+    if (electionRepository.findElectionById(query.electionId()).isEmpty()) {
       throw new VotacionesNotFoundException("Election not found");
     }
     RegisterElectoralData registration = registrationRepository
         .findByElectionIdAndUserId(query.electionId(), query.userId())
         .orElseThrow(() -> new VotacionesConflictException("Voter is not registered for this election"));
-    List<CandidacyData> approvedCandidates = electionService
+    List<CandidacyData> approvedCandidates = electionRepository
         .findApprovedCandidaciesByElectionId(query.electionId());
     List<CandidacyData> presidential = approvedCandidates.stream()
         .filter(candidate -> candidate.publicOffice() == PublicOffice.PRESIDENCIA)
