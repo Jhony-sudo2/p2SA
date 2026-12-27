@@ -90,7 +90,7 @@ public class ManagePollingStationsUseCase {
   }
 
   private ElectionData requireConfigElection(String code) {
-    ElectionData election = electionRepository.findElectionByCode(code)
+    ElectionData election = electionRepository.findElectionByCodeForUpdate(code)
         .orElseThrow(() -> new ElectionNotFoundException("Election not found"));
     if (election.state() != ElectionState.CONFIGURACION) {
       throw new ElectionConflictException("Polling stations can only change during CONFIGURACION");

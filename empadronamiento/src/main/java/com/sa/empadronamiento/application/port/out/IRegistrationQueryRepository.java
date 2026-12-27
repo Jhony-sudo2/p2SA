@@ -1,4 +1,4 @@
-package com.sa.empadronamiento.feat.consultregistration.application.port.out;
+package com.sa.empadronamiento.application.port.out;
 
 import com.sa.empadronamiento.application.model.RegisterElectoralData;
 import java.util.Optional;

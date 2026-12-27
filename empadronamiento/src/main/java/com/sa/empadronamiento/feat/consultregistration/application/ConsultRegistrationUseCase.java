@@ -2,7 +2,7 @@ package com.sa.empadronamiento.feat.consultregistration.application;
 
 import com.sa.empadronamiento.application.exception.EmpadronamientoNotFoundException;
 import com.sa.empadronamiento.feat.consultregistration.application.port.out.IAssignedTableQuery;
-import com.sa.empadronamiento.feat.consultregistration.application.port.out.IRegistrationQueryRepository;
+import com.sa.empadronamiento.application.port.out.IRegistrationQueryRepository;
 import com.sa.empadronamiento.application.model.ElectionData;
 import com.sa.empadronamiento.application.model.ElectoralTableData;
 import com.sa.empadronamiento.application.model.PollingStationData;

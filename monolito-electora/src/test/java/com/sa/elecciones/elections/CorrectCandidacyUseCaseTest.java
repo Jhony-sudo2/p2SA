@@ -57,7 +57,7 @@ class CorrectCandidacyUseCaseTest {
   void observedCandidacyCanBeCorrectedBeforeItsDeadline() {
     when(candidacyRepository.findCandidacyById(20L))
         .thenReturn(Optional.of(candidacy(PoliticalState.OBSERVADO)));
-    when(electionRepository.findElectionById(1L)).thenReturn(Optional.of(election(ElectionState.CONFIGURACION)));
+    when(electionRepository.findElectionByIdForUpdate(1L)).thenReturn(Optional.of(election(ElectionState.CONFIGURACION)));
     when(userLookUp.findById(7L)).thenReturn(Optional.of(new UserModel(7L, "9876543210987", true,
         "representante@example.com", LocalDate.of(1985, 5, 5))));
     when(renap.findCitizenByCui(CANDIDATE_CUI)).thenReturn(Optional.of(new Citizen(CANDIDATE_CUI,
@@ -93,7 +93,7 @@ class CorrectCandidacyUseCaseTest {
 
     assertThrows(ElectionForbiddenException.class, () -> useCase.execute(command));
 
-    verify(electionRepository, never()).findElectionById(any());
+    verify(electionRepository, never()).findElectionByIdForUpdate(any());
     verify(candidacyRepository, never()).saveCandidacy(any(CandidacyData.class));
     verify(fileStorage, never()).store(anyString(), any(UploadedFile.class), anyBoolean());
     verify(renap, never()).findCitizenByCui(anyString());
@@ -103,7 +103,7 @@ class CorrectCandidacyUseCaseTest {
   void correctionAtCandidacyDeadlineIsRejectedBeforeRenapOrSaving() {
     when(candidacyRepository.findCandidacyById(20L))
         .thenReturn(Optional.of(candidacy(PoliticalState.OBSERVADO)));
-    when(electionRepository.findElectionById(1L)).thenReturn(Optional.of(election(ElectionState.CONFIGURACION)));
+    when(electionRepository.findElectionByIdForUpdate(1L)).thenReturn(Optional.of(election(ElectionState.CONFIGURACION)));
     CorrectCandidacyCommand command = new CorrectCandidacyCommand(20L, 7L, CANDIDATE_CUI,
         PublicOffice.PRESIDENCIA, null, png(), pdf(), CANDIDACY_DEADLINE);
 
@@ -119,7 +119,7 @@ class CorrectCandidacyUseCaseTest {
   void correctionCannotReplaceCandidateWithTheRepresentative() {
     when(candidacyRepository.findCandidacyById(20L))
         .thenReturn(Optional.of(candidacy(PoliticalState.OBSERVADO)));
-    when(electionRepository.findElectionById(1L)).thenReturn(Optional.of(election(ElectionState.CONFIGURACION)));
+    when(electionRepository.findElectionByIdForUpdate(1L)).thenReturn(Optional.of(election(ElectionState.CONFIGURACION)));
     when(userLookUp.findById(7L)).thenReturn(Optional.of(new UserModel(7L, CANDIDATE_CUI, true,
         "representante@example.com", LocalDate.of(1985, 5, 5))));
     CorrectCandidacyCommand command = new CorrectCandidacyCommand(20L, 7L, CANDIDATE_CUI,

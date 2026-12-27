@@ -54,6 +54,10 @@ security:
   jwt:
     secret-key: ${JWT_SECRET_KEY:}
     service-token-expiration: 2m
+  # Documentación OpenAPI: no requiere token.
+  public:
+    routes:
+      - "GET:/v3/api-docs"
 
 eureka:
   client:

@@ -63,7 +63,7 @@ public class CorrectCandidacyUseCase {
     if (current.state() != PoliticalState.OBSERVADO) {
       throw new ElectionConflictException("Only an OBSERVADO candidacy can be corrected");
     }
-    ElectionData election = electionRepository.findElectionById(current.electionId())
+    ElectionData election = electionRepository.findElectionByIdForUpdate(current.electionId())
         .orElseThrow(() -> new ElectionNotFoundException("Election not found"));
     if (election.state() != ElectionState.CONFIGURACION
         || !command.evaluationDate().isBefore(election.candidacyRegistrationDeadline())) {

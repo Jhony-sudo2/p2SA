@@ -10,6 +10,29 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/votacion_db}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:}
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: ${HTTP_CONNECT_TIMEOUT_MS:2000}
+            read-timeout: ${HTTP_READ_TIMEOUT_MS:5000}
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    connection-timeout: 5s
+    listener:
+      simple:
+        # Un evento que no se pudo procesar se reintenta con espera creciente; luego va a la cola de fallidos.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-retries: ${EVENT_MAX_RETRIES:4}
+          initial-interval: ${EVENT_RETRY_INITIAL_INTERVAL:2s}
+          multiplier: 2
+          max-interval: 30s
   jpa:
     open-in-view: false
     hibernate:
@@ -18,3 +41,16 @@ spring:
 security:
   jwt:
     secret-key: ${JWT_SECRET_KEY:}
+    service-token-expiration: 2m
+  # Consultas públicas y documentación OpenAPI: no requieren token.
+  public:
+    routes:
+      - "GET:/v1/elections/*/participation"
+      - "GET:/v1/elections/*/results/preliminary"
+      - "GET:/v1/elections/*/results/final"
+      - "GET:/v3/api-docs"
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}

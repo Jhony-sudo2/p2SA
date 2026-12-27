@@ -10,6 +10,7 @@ import com.sa.elecciones.elections.application.model.PartyData;
 import com.sa.elecciones.elections.application.model.PollingStationData;
 import com.sa.elecciones.elections.application.model.ReviewHistoryData;
 import com.sa.elecciones.elections.application.port.out.ICandidacyRepository;
+import com.sa.elecciones.elections.application.port.out.IElectionChangeRepository;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
 import com.sa.elecciones.elections.application.port.out.IPartyRepository;
 import com.sa.elecciones.elections.application.port.out.IPollingStationRepository;
@@ -32,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class ElectionPersistenceAdapter implements IElectionRepository, IPartyRepository,
     ICandidacyRepository, IReviewHistoryRepository, IPollingStationRepository,
-    ICreateElectionRepository, IChangeElectionStateRepository, IConsultElectionCatalogRepository,
+    ICreateElectionRepository, IElectionChangeRepository, IChangeElectionStateRepository, IConsultElectionCatalogRepository,
     IManagePollingStationsRepository, IManageElectoralTablesRepository,
     ITrackPartyRepository, ITrackCandidacyRepository, IElection {
   private final ElectionRepository elections;

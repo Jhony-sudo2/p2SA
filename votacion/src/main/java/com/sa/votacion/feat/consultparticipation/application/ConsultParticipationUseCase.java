@@ -1,13 +1,14 @@
 package com.sa.votacion.feat.consultparticipation.application;
 
-import com.sa.elecciones.elections.application.api.IElection;
-import com.sa.elecciones.elections.application.model.ElectionData;
-import com.sa.elecciones.elections.application.model.PollingStationData;
-import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.votacion.application.exception.VotacionesConflictException;
 import com.sa.votacion.application.exception.VotacionesNotFoundException;
+import com.sa.votacion.application.model.ElectionData;
 import com.sa.votacion.application.model.ParticipationCountData;
+import com.sa.votacion.application.port.out.IElectionQueryRepository;
+import com.sa.votacion.application.service.MunicipalityDepartments;
+import com.sa.votacion.domain.ElectionState;
 import com.sa.votacion.feat.consultparticipation.application.port.out.IConsultParticipationRepository;
+import com.sa.votacion.feat.consultparticipation.application.port.out.IRegisteredVotersQuery;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -16,53 +17,40 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ConsultParticipationUseCase {
   private static final String NATIONAL_SCOPE = "NACIONAL";
   private static final String DEPARTMENT_SCOPE = "DEPARTAMENTAL";
   private static final String MUNICIPAL_SCOPE = "MUNICIPAL";
-  private final IElection electionService;
-  private final IConsultParticipationRepository repository;
+  private final IElectionQueryRepository electionRepository;
+  private final IRegisteredVotersQuery registeredVotersQuery;
+  private final IConsultParticipationRepository participationRepository;
 
   public ConsultParticipationUseCase(
-      IElection electionService, IConsultParticipationRepository repository) {
-    this.electionService = electionService;
-    this.repository = repository;
+      IElectionQueryRepository electionRepository,
+      IRegisteredVotersQuery registeredVotersQuery,
+      IConsultParticipationRepository participationRepository) {
+    this.electionRepository = electionRepository;
+    this.registeredVotersQuery = registeredVotersQuery;
+    this.participationRepository = participationRepository;
   }
 
-  @Transactional(readOnly = true)
   public ConsultParticipationResult execute(ConsultParticipationQuery query) {
     if (query == null || query.electionId() == null) {
       throw new IllegalArgumentException("Election id is required");
     }
-    ElectionData election = electionService.findElectionById(query.electionId())
+    ElectionData election = electionRepository.findElectionById(query.electionId())
         .orElseThrow(() -> new VotacionesNotFoundException("Election not found"));
     if (election.state() != ElectionState.ABIERTA
         && election.state() != ElectionState.CERRADA
         && election.state() != ElectionState.PUBLICADA) {
       throw new VotacionesConflictException("Participation is available only after voting opens");
     }
-    List<PollingStationData> stations = electionService.findStationsByElectionId(query.electionId());
-    List<ParticipationCountData> counts = repository.findParticipationCounts(query.electionId());
-    Map<String, ParticipationCountData> byMunicipality = new LinkedHashMap<>();
-    for (ParticipationCountData count : counts) {
-      ParticipationCountData previous = byMunicipality.get(count.municipalityCode());
-      if (previous == null) {
-        byMunicipality.put(count.municipalityCode(), count);
-      } else {
-        byMunicipality.put(count.municipalityCode(), new ParticipationCountData(
-            previous.departmentCode(), count.municipalityCode(),
-            previous.registeredVoters() + count.registeredVoters(),
-            previous.participants() + count.participants()));
-      }
-    }
-    Map<String, String> municipalityDepartments = new TreeMap<>();
-    for (PollingStationData station : stations) {
-      municipalityDepartments.put(station.municipalityCode(), station.departmentCode());
-    }
-    for (ParticipationCountData count : counts) {
+    Map<String, ParticipationCountData> byMunicipality = countByMunicipality(query.electionId());
+    Map<String, String> municipalityDepartments = MunicipalityDepartments.from(
+        electionRepository.findApprovedCandidaciesByElectionId(query.electionId()));
+    for (ParticipationCountData count : byMunicipality.values()) {
       municipalityDepartments.putIfAbsent(count.municipalityCode(), count.departmentCode());
     }
 
@@ -121,6 +109,18 @@ public class ConsultParticipationUseCase {
         metrics.add(metric(DEPARTMENT_SCOPE, code, totals[0], totals[1])));
     metrics.addAll(municipalMetrics);
     return new ConsultParticipationResult(query.electionId(), metrics);
+  }
+
+  private Map<String, ParticipationCountData> countByMunicipality(Long electionId) {
+    Map<String, Long> participants =
+        participationRepository.countParticipantsByMunicipality(electionId);
+    Map<String, ParticipationCountData> byMunicipality = new LinkedHashMap<>();
+    for (RegisteredVotersData voters : registeredVotersQuery.countRegisteredVoters(electionId)) {
+      byMunicipality.put(voters.municipalityCode(), new ParticipationCountData(
+          voters.departmentCode(), voters.municipalityCode(), voters.registeredVoters(),
+          participants.getOrDefault(voters.municipalityCode(), 0L)));
+    }
+    return byMunicipality;
   }
 
   private ParticipationMetricData metric(

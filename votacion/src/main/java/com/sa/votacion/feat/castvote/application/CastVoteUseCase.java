@@ -16,6 +16,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +41,9 @@ public class CastVoteUseCase {
         || command.evaluationDate() == null) {
       throw new IllegalArgumentException("Election, authenticated user and evaluation date are required");
     }
+    // Se consulta antes de bloquear la elección: así una respuesta lenta no detiene los demás votos.
+    Optional<RegisterElectoralData> voterRegistration = registrationRepository
+        .findByElectionIdAndUserId(command.electionId(), command.userId());
     ElectionData election = electionRepository.findElectionByIdForUpdate(command.electionId())
         .orElseThrow(() -> new VotacionesNotFoundException("Election not found"));
     if (election.state() != ElectionState.ABIERTA) {
@@ -49,8 +53,7 @@ public class CastVoteUseCase {
         || !command.evaluationDate().isBefore(election.endDate())) {
       throw new VotacionesConflictException("Evaluation date is outside the voting period");
     }
-    RegisterElectoralData registration = registrationRepository
-        .findByElectionIdAndUserId(command.electionId(), command.userId())
+    RegisterElectoralData registration = voterRegistration
         .orElseThrow(() -> new VotacionesConflictException("Voter is not registered for this election"));
     if (voteRepository.hasVoterParticipated(command.electionId(), command.userId())) {
       throw new VotacionesConflictException("The voter has already voted in this election");

@@ -1,8 +1,8 @@
 package com.sa.votacion.feat.consultparticipation.application.port.out;
 
-import com.sa.votacion.application.model.ParticipationCountData;
-import java.util.List;
+import java.util.Map;
 
 public interface IConsultParticipationRepository {
-  List<ParticipationCountData> findParticipationCounts(Long electionId);
+  /** Cada participación guarda una sola papeleta, así que se cuentan las papeletas del municipio. */
+  Map<String, Long> countParticipantsByMunicipality(Long electionId);
 }

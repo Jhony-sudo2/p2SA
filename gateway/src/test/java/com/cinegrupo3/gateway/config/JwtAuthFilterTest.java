@@ -51,7 +51,7 @@ public class JwtAuthFilterTest {
     void shouldAllowPublicRoute() {
 
         MockServerHttpRequest request = MockServerHttpRequest
-                .get("/api/v1/auth/login")
+                .post("/api/v1/login")
                 .build();
 
         MockServerWebExchange exchange = MockServerWebExchange.from(request);

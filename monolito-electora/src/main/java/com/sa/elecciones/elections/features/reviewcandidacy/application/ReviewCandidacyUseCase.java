@@ -39,7 +39,7 @@ public class ReviewCandidacyUseCase {
     }
     CandidacyData candidacy = candidacyRepository.findCandidacyById(command.candidacyId())
         .orElseThrow(() -> new ElectionNotFoundException("Candidacy not found"));
-    ElectionState electionState = electionRepository.findElectionById(candidacy.electionId())
+    ElectionState electionState = electionRepository.findElectionByIdForUpdate(candidacy.electionId())
         .orElseThrow(() -> new ElectionNotFoundException("Election not found")).state();
     if (electionState != ElectionState.CONFIGURACION
         || candidacy.state() != PoliticalState.PENDIENTE) {

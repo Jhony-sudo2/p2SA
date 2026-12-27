@@ -45,7 +45,7 @@ class ReviewCandidacyUseCaseTest {
   void setUp() {
     lenient().when(candidacyRepository.findCandidacyById(20L))
         .thenReturn(Optional.of(candidacy(PoliticalState.PENDIENTE)));
-    lenient().when(electionRepository.findElectionById(1L))
+    lenient().when(electionRepository.findElectionByIdForUpdate(1L))
         .thenReturn(Optional.of(election(ElectionState.CONFIGURACION)));
     lenient().when(candidacyRepository.saveCandidacy(any(CandidacyData.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));

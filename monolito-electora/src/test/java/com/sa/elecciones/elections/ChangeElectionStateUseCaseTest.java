@@ -2,22 +2,29 @@ package com.sa.elecciones.elections;
 
 import static com.sa.elecciones.elections.ElectionTestFixtures.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.sa.elecciones.elections.application.exception.ElectionConflictException;
+import com.sa.elecciones.elections.application.model.CandidacyData;
 import com.sa.elecciones.elections.application.model.ElectionChangeData;
 import com.sa.elecciones.elections.application.model.ElectionData;
+import com.sa.elecciones.elections.application.port.out.IElectionChangeRepository;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
 import com.sa.elecciones.elections.domain.ElectionState;
+import com.sa.elecciones.elections.domain.PoliticalState;
 import com.sa.elecciones.elections.domain.PublicOffice;
+import com.sa.elecciones.elections.features.changeelectionstate.application.BallotCandidacyData;
 import com.sa.elecciones.elections.features.changeelectionstate.application.ChangeElectionStateCommand;
 import com.sa.elecciones.elections.features.changeelectionstate.application.ChangeElectionStateUseCase;
 import com.sa.elecciones.elections.features.changeelectionstate.application.port.out.IChangeElectionStateRepository;
-import com.sa.elecciones.elections.features.changeelectionstate.application.port.out.IElectionResultsPort;
+import com.sa.elecciones.elections.features.changeelectionstate.application.port.out.IElectionStateNotificationPort;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -32,7 +39,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class ChangeElectionStateUseCaseTest {
   @Mock private IElectionRepository electionRepository;
   @Mock private IChangeElectionStateRepository changeRepository;
-  @Mock private IElectionResultsPort resultsPort;
+  @Mock private IElectionChangeRepository electionChangeRepository;
+  @Mock private IElectionStateNotificationPort notificationPort;
 
   @InjectMocks
   private ChangeElectionStateUseCase useCase;
@@ -45,7 +53,7 @@ class ChangeElectionStateUseCaseTest {
     assertThrows(ElectionConflictException.class, () -> useCase.execute(command));
 
     verify(electionRepository, never()).saveElection(any(ElectionData.class));
-    verify(changeRepository, never()).saveElectionChange(any(ElectionChangeData.class));
+    verify(electionChangeRepository, never()).saveElectionChange(any(ElectionChangeData.class));
   }
 
   @Test
@@ -53,7 +61,7 @@ class ChangeElectionStateUseCaseTest {
     givenCurrentState(ElectionState.PROGRAMADA);
     when(electionRepository.saveElection(any(ElectionData.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
-    when(changeRepository.saveElectionChange(any(ElectionChangeData.class)))
+    when(electionChangeRepository.saveElectionChange(any(ElectionChangeData.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
     useCase.execute(command(ELECTION_START));
@@ -62,7 +70,7 @@ class ChangeElectionStateUseCaseTest {
     verify(electionRepository).saveElection(electionCaptor.capture());
     assertEquals(ElectionState.ABIERTA, electionCaptor.getValue().state());
     assertEquals(ELECTION_START, electionCaptor.getValue().updatedAt());
-    verify(resultsPort, never()).closeAndTally(any(), any());
+    verify(notificationPort).electionOpened(1L, ELECTION_START);
   }
 
   @Test
@@ -75,18 +83,18 @@ class ChangeElectionStateUseCaseTest {
   }
 
   @Test
-  void openElectionClosesAtEndDateAndRequestsResultsTally() {
+  void openElectionClosesAtEndDateAndAnnouncesIt() {
     givenCurrentState(ElectionState.ABIERTA);
     when(electionRepository.saveElection(any(ElectionData.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
-    when(changeRepository.saveElectionChange(any(ElectionChangeData.class)))
+    when(electionChangeRepository.saveElectionChange(any(ElectionChangeData.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
     useCase.execute(command(ELECTION_END));
 
-    verify(resultsPort).closeAndTally(1L, ELECTION_END);
+    verify(notificationPort).electionClosed(1L, ELECTION_END);
     ArgumentCaptor<ElectionChangeData> changeCaptor = ArgumentCaptor.forClass(ElectionChangeData.class);
-    verify(changeRepository).saveElectionChange(changeCaptor.capture());
+    verify(electionChangeRepository).saveElectionChange(changeCaptor.capture());
     assertEquals(ELECTION_END, changeCaptor.getValue().changedAt());
     assertEquals(ElectionState.CERRADA, changeCaptor.getValue().newState());
   }
@@ -111,7 +119,7 @@ class ChangeElectionStateUseCaseTest {
     when(changeRepository.findStationsByElectionId(1L)).thenReturn(List.of());
     when(electionRepository.saveElection(any(ElectionData.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
-    when(changeRepository.saveElectionChange(any(ElectionChangeData.class)))
+    when(electionChangeRepository.saveElectionChange(any(ElectionChangeData.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
     useCase.execute(command(CANDIDACY_DEADLINE));
@@ -124,35 +132,64 @@ class ChangeElectionStateUseCaseTest {
   }
 
   @Test
-  void closedElectionPublishesFinalResultsWithSubmittedDate() {
-    givenCurrentState(ElectionState.CERRADA);
-    when(electionRepository.saveElection(any(ElectionData.class)))
-        .thenAnswer(invocation -> invocation.getArgument(0));
-    when(changeRepository.saveElectionChange(any(ElectionChangeData.class)))
-        .thenAnswer(invocation -> invocation.getArgument(0));
+  void schedulingAnnouncesTheFrozenBallotWithTheDepartmentOfEachMunicipality() {
+    givenCurrentState(ElectionState.CONFIGURACION);
+    givenElectionCanBeScheduled();
+    when(changeRepository.findApprovedCandidaciesByElectionId(1L)).thenReturn(List.of(
+        approvedCandidacy(20L, PublicOffice.PRESIDENCIA, null),
+        approvedCandidacy(21L, PublicOffice.ALCALDIA, "0101")));
 
-    useCase.execute(command(ELECTION_END.plusMinutes(10)));
+    useCase.execute(command(CANDIDACY_DEADLINE));
 
-    verify(resultsPort).publishFinalResults(1L, ELECTION_END.plusMinutes(10));
-    ArgumentCaptor<ElectionData> electionCaptor = ArgumentCaptor.forClass(ElectionData.class);
-    verify(electionRepository).saveElection(electionCaptor.capture());
-    assertEquals(ElectionState.PUBLICADA, electionCaptor.getValue().state());
-    assertEquals(ELECTION_END.plusMinutes(10), electionCaptor.getValue().updatedAt());
+    ArgumentCaptor<List<BallotCandidacyData>> candidacies = ArgumentCaptor.captor();
+    verify(notificationPort).electionScheduled(
+        any(ElectionData.class), candidacies.capture(), eq(CANDIDACY_DEADLINE));
+    assertEquals(2, candidacies.getValue().size());
+    assertNull(candidacies.getValue().get(0).departmentCode());
+    assertEquals("0101", candidacies.getValue().get(1).municipalityCode());
+    assertEquals("01", candidacies.getValue().get(1).departmentCode());
   }
 
   @Test
-  void closedElectionCannotPublishFinalResultsBeforeElectionEnds() {
+  void cannotScheduleWhenAMayoralCandidacyHasNoPollingStation() {
+    givenCurrentState(ElectionState.CONFIGURACION);
+    givenElectionCanBeScheduled();
+    when(changeRepository.findApprovedCandidaciesByElectionId(1L)).thenReturn(List.of(
+        approvedCandidacy(21L, PublicOffice.ALCALDIA, "0201")));
+
+    assertThrows(ElectionConflictException.class, () -> useCase.execute(command(CANDIDACY_DEADLINE)));
+
+    verifyNoInteractions(notificationPort);
+  }
+
+  @Test
+  void closedElectionIsNotPublishedByChangingItsState() {
     givenCurrentState(ElectionState.CERRADA);
 
     assertThrows(ElectionConflictException.class,
-        () -> useCase.execute(command(ELECTION_END.minusSeconds(1))));
+        () -> useCase.execute(command(ELECTION_END.plusMinutes(10))));
 
-    verify(resultsPort, never()).publishFinalResults(any(), any());
     verify(electionRepository, never()).saveElection(any(ElectionData.class));
+    verifyNoInteractions(notificationPort);
+  }
+
+  private void givenElectionCanBeScheduled() {
+    when(changeRepository.hasApprovedPresidency(1L)).thenReturn(true);
+    when(changeRepository.hasAnyStation(1L)).thenReturn(true);
+    when(changeRepository.everyStationHasTable(1L)).thenReturn(true);
+    when(changeRepository.findStationsByElectionId(1L)).thenReturn(List.of(station()));
+    when(changeRepository.hasApprovedOffice(1L, PublicOffice.ALCALDIA, "0101")).thenReturn(true);
+    when(electionRepository.saveElection(any(ElectionData.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+  }
+
+  private CandidacyData approvedCandidacy(Long id, PublicOffice office, String municipalityCode) {
+    return new CandidacyData(id, 1L, ELECTION_CODE, 10L, "PAR-001", 7L, "1234567890123", office,
+        municipalityCode, "photo-1", "legal-1", PoliticalState.APROBADO, CANDIDACY_DEADLINE, null);
   }
 
   private void givenCurrentState(ElectionState state) {
-    when(changeRepository.findElectionByCodeForUpdate(ELECTION_CODE))
+    when(electionRepository.findElectionByCodeForUpdate(ELECTION_CODE))
         .thenReturn(Optional.of(election(state)));
   }
 

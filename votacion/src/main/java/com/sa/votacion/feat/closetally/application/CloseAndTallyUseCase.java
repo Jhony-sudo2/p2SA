@@ -1,17 +1,19 @@
 package com.sa.votacion.feat.closetally.application;
 
-import com.sa.elecciones.elections.application.api.IElection;
-import com.sa.elecciones.elections.application.model.CandidacyData;
-import com.sa.elecciones.elections.application.model.ElectionData;
-import com.sa.elecciones.elections.application.model.PollingStationData;
-import com.sa.elecciones.elections.domain.ElectionState;
-import com.sa.elecciones.elections.domain.PublicOffice;
 import com.sa.votacion.application.exception.VotacionesConflictException;
 import com.sa.votacion.application.exception.VotacionesNotFoundException;
 import com.sa.votacion.application.model.BallotSelectionCountData;
+import com.sa.votacion.application.model.CandidacyData;
+import com.sa.votacion.application.model.ElectionData;
 import com.sa.votacion.application.model.ElectionResultData;
 import com.sa.votacion.application.model.ElectionResultDetailData;
+import com.sa.votacion.application.port.out.IElectionQueryRepository;
 import com.sa.votacion.application.port.out.IElectionResultsRepository;
+import com.sa.votacion.application.port.out.IElectionStateRepository;
+import com.sa.votacion.application.port.out.IProcessedEventRepository;
+import com.sa.votacion.application.service.MunicipalityDepartments;
+import com.sa.votacion.domain.ElectionState;
+import com.sa.votacion.domain.PublicOffice;
 import com.sa.votacion.feat.closetally.application.port.out.ICloseAndTallyRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -21,35 +23,51 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class CloseAndTallyUseCase {
+  private static final Logger LOGGER = LoggerFactory.getLogger(CloseAndTallyUseCase.class);
   private static final String UNPUBLISHED = "SIN_PUBLICAR";
   private static final String NATIONAL_SCOPE = "NACIONAL";
   private static final String DEPARTMENT_SCOPE = "DEPARTAMENTAL";
   private static final String MUNICIPAL_SCOPE = "MUNICIPAL";
-  private final IElection electionService;
+  private final IElectionQueryRepository electionRepository;
+  private final IElectionStateRepository stateRepository;
+  private final IProcessedEventRepository processedEventRepository;
   private final ICloseAndTallyRepository tallyRepository;
   private final IElectionResultsRepository resultsRepository;
 
   public CloseAndTallyUseCase(
-      IElection electionService,
+      IElectionQueryRepository electionRepository,
+      IElectionStateRepository stateRepository,
+      IProcessedEventRepository processedEventRepository,
       ICloseAndTallyRepository tallyRepository,
       IElectionResultsRepository resultsRepository) {
-    this.electionService = electionService;
+    this.electionRepository = electionRepository;
+    this.stateRepository = stateRepository;
+    this.processedEventRepository = processedEventRepository;
     this.tallyRepository = tallyRepository;
     this.resultsRepository = resultsRepository;
   }
 
+  /**
+   * Cierra la recepción de papeletas y cuenta en la misma transacción. El bloqueo de la elección es
+   * el mismo que toma cada voto: un voto entra antes del conteo y se cuenta, o se rechaza.
+   */
   @Transactional
-  public CloseAndTallyResult execute(CloseAndTallyCommand command) {
+  public void execute(CloseAndTallyCommand command) {
     if (command == null || command.electionId() == null || command.evaluationDate() == null) {
       throw new IllegalArgumentException("Election id and evaluation date are required");
     }
-    ElectionData election = electionService.findElectionByIdForUpdate(command.electionId())
+    if (!processedEventRepository.registerIfNew(command.eventId())) {
+      LOGGER.info("Duplicate event ignored event={}", command.eventId());
+      return;
+    }
+    ElectionData election = electionRepository.findElectionByIdForUpdate(command.electionId())
         .orElseThrow(() -> new VotacionesNotFoundException("Election not found"));
     if (election.state() != ElectionState.ABIERTA
         || command.evaluationDate().isBefore(election.endDate())) {
@@ -58,18 +76,18 @@ public class CloseAndTallyUseCase {
     if (hasResults(command.electionId())) {
       throw new VotacionesConflictException("Results have already been calculated for this election");
     }
-    List<PollingStationData> stations = electionService.findStationsByElectionId(command.electionId());
-    Map<String, String> departmentsByMunicipality = new TreeMap<>();
-    for (PollingStationData station : stations) {
-      departmentsByMunicipality.put(station.municipalityCode(), station.departmentCode());
-    }
-    List<CandidacyData> candidacies = electionService
+    stateRepository.changeState(election.id(), ElectionState.CERRADA);
+
+    List<CandidacyData> candidacies = electionRepository
         .findApprovedCandidaciesByElectionId(command.electionId());
+    Map<String, String> departmentsByMunicipality = MunicipalityDepartments.from(candidacies);
     List<BallotSelectionCountData> selectionCounts = tallyRepository
         .findSelectionCounts(command.electionId());
     for (BallotSelectionCountData selection : selectionCounts) {
-      departmentsByMunicipality.putIfAbsent(
-          selection.municipalityCode(), departmentOf(selection.municipalityCode(), stations));
+      if (!departmentsByMunicipality.containsKey(selection.municipalityCode())) {
+        throw new VotacionesConflictException(
+            "No department is configured for ballot municipality " + selection.municipalityCode());
+      }
     }
     List<ElectionResultData> calculated = new ArrayList<>();
     Set<String> departments = new LinkedHashSet<>(departmentsByMunicipality.values());
@@ -100,7 +118,7 @@ public class CloseAndTallyUseCase {
           municipality, candidacies, selectionCounts, totalBallots, command.evaluationDate()));
     }
     resultsRepository.saveCalculatedResults(calculated);
-    return new CloseAndTallyResult(command.electionId(), calculated.size(), command.evaluationDate());
+    LOGGER.info("Election tallied electionId={} results={}", election.id(), calculated.size());
   }
 
   private boolean hasResults(Long electionId) {
@@ -160,14 +178,5 @@ public class CloseAndTallyUseCase {
     }
     return BigDecimal.valueOf(votes).multiply(BigDecimal.valueOf(100))
         .divide(BigDecimal.valueOf(total), 2, RoundingMode.HALF_UP);
-  }
-
-  private String departmentOf(String municipalityCode, List<PollingStationData> stations) {
-    return stations.stream()
-        .filter(station -> station.municipalityCode().equals(municipalityCode))
-        .map(PollingStationData::departmentCode)
-        .findFirst()
-        .orElseThrow(() -> new VotacionesConflictException(
-            "No department is configured for ballot municipality " + municipalityCode));
   }
 }

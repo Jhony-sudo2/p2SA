@@ -39,7 +39,7 @@ class ManagePollingStationsUseCaseTest {
 
   @Test
   void createUsesEvaluationDateAfterValidatingTerritory() {
-    when(electionRepository.findElectionByCode(ELECTION_CODE))
+    when(electionRepository.findElectionByCodeForUpdate(ELECTION_CODE))
         .thenReturn(java.util.Optional.of(election(ElectionState.CONFIGURACION)));
     when(territoryService.getMunicipalityById("0101"))
         .thenReturn(new Municipality("0101", "Central", "01"));
@@ -61,7 +61,7 @@ class ManagePollingStationsUseCaseTest {
 
   @Test
   void createRejectsMunicipalityFromAnotherDepartment() {
-    when(electionRepository.findElectionByCode(ELECTION_CODE))
+    when(electionRepository.findElectionByCodeForUpdate(ELECTION_CODE))
         .thenReturn(java.util.Optional.of(election(ElectionState.CONFIGURACION)));
     when(territoryService.getMunicipalityById("0101"))
         .thenReturn(new Municipality("0101", "Central", "02"));

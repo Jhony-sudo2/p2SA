@@ -1,5 +1,6 @@
 package com.sa.votacion.infrastructure.errors;
 
+import com.sa.votacion.application.exception.ServiceUnavailableException;
 import com.sa.votacion.application.exception.VotacionesConflictException;
 import com.sa.votacion.application.exception.VotacionesForbiddenException;
 import com.sa.votacion.application.exception.VotacionesNotFoundException;
@@ -32,6 +33,18 @@ public class VotacionesExceptionHandler {
   public ResponseEntity<ProblemDetail> conflict(
       VotacionesConflictException exception, HttpServletRequest request) {
     return respond(HttpStatus.CONFLICT, exception.getMessage(), request);
+  }
+
+  @ExceptionHandler(IllegalArgumentException.class)
+  public ResponseEntity<ProblemDetail> badRequest(
+      IllegalArgumentException exception, HttpServletRequest request) {
+    return respond(HttpStatus.BAD_REQUEST, exception.getMessage(), request);
+  }
+
+  @ExceptionHandler(ServiceUnavailableException.class)
+  public ResponseEntity<ProblemDetail> unavailable(
+      ServiceUnavailableException exception, HttpServletRequest request) {
+    return respond(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), request);
   }
 
   private ResponseEntity<ProblemDetail> respond(

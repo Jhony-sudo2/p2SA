@@ -10,4 +10,5 @@ public record CandidacyData(
     String candidateCui,
     PublicOffice publicOffice,
     String municipalityCode,
+    String departmentCode,
     String photoFileId) {}

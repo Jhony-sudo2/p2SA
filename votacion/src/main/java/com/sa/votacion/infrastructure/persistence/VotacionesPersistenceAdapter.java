@@ -6,13 +6,16 @@ import com.sa.votacion.application.model.BallotSelectionData;
 import com.sa.votacion.application.model.VoterParticipationData;
 import com.sa.votacion.feat.castvote.application.port.out.ICastVoteRepository;
 import com.sa.votacion.feat.closetally.application.port.out.ICloseAndTallyRepository;
+import com.sa.votacion.feat.consultparticipation.application.port.out.IConsultParticipationRepository;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class VotacionesPersistenceAdapter implements ICastVoteRepository,
-    ICloseAndTallyRepository {
+    ICloseAndTallyRepository, IConsultParticipationRepository {
   private final VoterParticipationJpaRepository participation;
   private final BallotJpaRepository ballots;
   private final BallotSelectionJpaRepository selections;
@@ -78,5 +81,14 @@ public class VotacionesPersistenceAdapter implements ICastVoteRepository,
   @Transactional(readOnly = true)
   public long countAcceptedBallotsByMunicipality(Long electionId, String municipalityCode) {
     return ballots.countByElectionIdAndMunicipalityCode(electionId, municipalityCode);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public Map<String, Long> countParticipantsByMunicipality(Long electionId) {
+    return ballots.countByMunicipality(electionId).stream()
+        .collect(Collectors.toMap(
+            MunicipalityBallotsProjection::getMunicipalityCode,
+            MunicipalityBallotsProjection::getBallots));
   }
 }

@@ -10,13 +10,35 @@ spring:
   cloud:
     gateway:
       routes:
-        - id: user-service
-          uri: lb://user-service
+        # El orden importa: el monolito va al final porque su ruta /api/v1/elections/** contiene a las otras.
+        - id: empadronamiento
+          uri: lb://empadronamiento
           predicates:
-            - Path=/api/v1/document-types/**, /api/v1/users/**, /api/v1/auth/**, /api/v1/roles/**, /api/users/v3/api-docs
+            - Path=/api/v1/elections/*/register, /api/v1/elections/*/registration, /api/v1/elections/*/registration-requests, /api/v1/elections/*/electoral-roll, /api/v1/registration-sagas/**, /api/v1/demo/registration-fault, /api/empadronamiento/v3/api-docs
           filters:
-            - RewritePath=/api/users/v3/api-docs, /api/v3/api-docs
-  
+            - RewritePath=/api/empadronamiento/v3/api-docs, /v3/api-docs
+            - RewritePath=/api/v1/(?<segment>.*), /v1/$\{segment}
+        - id: votacion
+          uri: lb://votacion
+          predicates:
+            - Path=/api/v1/elections/*/ballot, /api/v1/elections/*/votes, /api/v1/elections/*/participation, /api/v1/elections/*/results/**, /api/votacion/v3/api-docs
+          filters:
+            - RewritePath=/api/votacion/v3/api-docs, /v3/api-docs
+            - RewritePath=/api/v1/(?<segment>.*), /v1/$\{segment}
+        - id: notificacion
+          uri: lb://notificacion
+          predicates:
+            - Path=/api/v1/notifications/**, /api/notificacion/v3/api-docs
+          filters:
+            - RewritePath=/api/notificacion/v3/api-docs, /v3/api-docs
+            - RewritePath=/api/v1/(?<segment>.*), /v1/$\{segment}
+        - id: elecciones
+          uri: lb://elecciones
+          predicates:
+            - Path=/api/v1/login, /api/v1/users/**, /api/v1/elections/**, /api/v1/parties/**, /api/v1/candidacies/**, /api/v1/polling-stations/**, /api/v1/electoral-tables/**, /api/v1/files, /api/files, /api/elecciones/v3/api-docs
+          filters:
+            - RewritePath=/api/elecciones/v3/api-docs, /api/v3/api-docs
+
 security:
   jwt:
     secret-key: ${JWT_SECRET_KEY:${jwt.secret-key:}}
@@ -25,8 +47,14 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
     urls:
-      - name: user-service
-        url: /api/users/v3/api-docs
+      - name: elecciones
+        url: /api/elecciones/v3/api-docs
+      - name: empadronamiento
+        url: /api/empadronamiento/v3/api-docs
+      - name: votacion
+        url: /api/votacion/v3/api-docs
+      - name: notificacion
+        url: /api/notificacion/v3/api-docs
 eureka:
   client:
     service-url:

@@ -1,7 +1,9 @@
 package com.sa.empadronamiento.infrastructure.persistence;
 
 import com.sa.empadronamiento.application.model.RegisterElectoralData;
-import com.sa.empadronamiento.feat.consultregistration.application.port.out.IRegistrationQueryRepository;
+import com.sa.empadronamiento.application.port.out.IRegistrationQueryRepository;
+import com.sa.empadronamiento.feat.consultpadron.application.RegisteredVotersData;
+import com.sa.empadronamiento.feat.consultpadron.application.port.out.IRegisteredVotersRepository;
 import com.sa.empadronamiento.feat.registerelectoral.application.error.AlreadyRegisteredForElectionException;
 import com.sa.empadronamiento.feat.registerelectoral.application.port.out.IRegisterElectoralRepository;
 import com.sa.empadronamiento.feat.consultelectoralroll.application.port.out.IConsultElectoralRollRepository;
@@ -13,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class ElectoralRegistrationAdapter
     implements IRegisterElectoralRepository, IRegistrationQueryRepository,
-    IConsultElectoralRollRepository {
+    IConsultElectoralRollRepository, IRegisteredVotersRepository {
   private final ElectoralRegistrationJpaRepository registrations;
 
   public ElectoralRegistrationAdapter(
@@ -52,6 +54,15 @@ public class ElectoralRegistrationAdapter
       }
       throw exception;
     }
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public List<RegisteredVotersData> countByMunicipality(Long electionId) {
+    return registrations.countByMunicipality(electionId).stream()
+        .map(row -> new RegisteredVotersData(
+            row.getDepartmentCode(), row.getMunicipalityCode(), row.getRegisteredVoters()))
+        .toList();
   }
 
   private ElectoralRegistrationJpaEntity toEntity(RegisterElectoralData data) {

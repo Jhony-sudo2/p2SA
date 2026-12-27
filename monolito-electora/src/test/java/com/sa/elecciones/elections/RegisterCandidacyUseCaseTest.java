@@ -60,7 +60,7 @@ class RegisterCandidacyUseCaseTest {
 
   @BeforeEach
   void setUp() {
-    lenient().when(electionRepository.findElectionByCode(ELECTION_CODE))
+    lenient().when(electionRepository.findElectionByCodeForUpdate(ELECTION_CODE))
         .thenReturn(Optional.of(election(ElectionState.CONFIGURACION)));
     lenient().when(userLookUp.findById(7L)).thenReturn(Optional.of(new UserModel(7L, REPRESENTATIVE_CUI,
         true, "representante@example.com", LocalDate.of(1985, 5, 5))));

@@ -36,6 +36,9 @@ public class ElectionCandidacyJpaEntity {
   @Column(name = "municipality_code", length = 10)
   private String municipalityCode;
 
+  @Column(name = "department_code", length = 10)
+  private String departmentCode;
+
   @Column(name = "photo_file_id", nullable = false)
   private String photoFileId;
 }

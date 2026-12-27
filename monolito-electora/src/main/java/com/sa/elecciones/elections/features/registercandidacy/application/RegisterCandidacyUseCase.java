@@ -54,7 +54,7 @@ public class RegisterCandidacyUseCase {
     if (command.evaluationDate() == null) {
       throw new IllegalArgumentException("Evaluation date is required");
     }
-    ElectionData election = electionRepository.findElectionByCode(command.electionCode())
+    ElectionData election = electionRepository.findElectionByCodeForUpdate(command.electionCode())
         .orElseThrow(() -> new ElectionNotFoundException("Election not found"));
     if (election.state() != ElectionState.CONFIGURACION
         || !command.evaluationDate().isBefore(election.candidacyRegistrationDeadline())) {
