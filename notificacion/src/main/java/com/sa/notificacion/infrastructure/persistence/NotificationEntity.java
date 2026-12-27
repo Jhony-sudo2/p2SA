@@ -39,6 +39,12 @@ public class NotificationEntity {
   @Column(nullable = false, length = 100)
   private String template;
 
+  @Column(nullable = false, length = 200)
+  private String subject;
+
+  @Column(nullable = false)
+  private String body;
+
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
   private NotificationStatus status;
@@ -51,6 +57,9 @@ public class NotificationEntity {
 
   @Column(name = "last_attempt_at")
   private OffsetDateTime lastAttemptAt;
+
+  @Column(name = "next_attempt_at")
+  private OffsetDateTime nextAttemptAt;
 
   @Column(name = "failure_summary", length = 200)
   private String failureSummary;

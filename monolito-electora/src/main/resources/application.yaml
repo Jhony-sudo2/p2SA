@@ -3,7 +3,6 @@ spring:
     name: elecciones
   config:
     import: optional:file:.env[.properties]
-  # Toma SPRING_PROFILES_ACTIVE tambien del .env (p. ej. demo al ejecutar con mvnw spring-boot:run).
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:default}
   flyway:
@@ -14,7 +13,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/elecciones}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:}
+    password: ${DB_PASSWORD:root}
 
   jpa:
     mapping-resources: META-INF/orm.xml
@@ -26,23 +25,17 @@ spring:
       hibernate:
         format_sql: true
 
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    connection-timeout: 5s
+
   servlet:
     multipart:
       max-file-size: 5MB
       max-request-size: 12MB
-
-  mail:
-    host: smtp.gmail.com
-    port: 587
-    username: ${SMTP_USERNAME:}
-    password: ${SMTP_PASSWORD:}
-    properties:
-      "[mail.smtp.auth]": true
-      "[mail.smtp.starttls.enable]": true
-      "[mail.smtp.starttls.required]": true
-      "[mail.smtp.connectiontimeout]": 5000
-      "[mail.smtp.timeout]": 5000
-      "[mail.smtp.writetimeout]": 5000
 
   # ==========================================
   # CONFIGURACIÓN OAUTH2 CLIENT - RENAP
@@ -97,6 +90,7 @@ springdoc:
 # SERVIDOR
 # ==========================================
 server:
+  port: ${SERVER_PORT:8080}
   servlet:
     context-path: /api
 

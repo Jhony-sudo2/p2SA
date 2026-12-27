@@ -4,7 +4,6 @@ import com.sa.empadronamiento.application.model.ElectoralTableData;
 import com.sa.empadronamiento.application.model.PollingStationData;
 import com.sa.empadronamiento.feat.consultelectoralroll.application.port.out.IElectoralStructureQuery;
 import com.sa.empadronamiento.feat.consultregistration.application.port.out.IAssignedTableQuery;
-import com.sa.empadronamiento.feat.registerelectoral.application.port.out.IAvailableTableQuery;
 import com.sa.empadronamiento.infrastructure.http.RemoteCalls;
 import java.util.List;
 import java.util.Optional;
@@ -12,17 +11,11 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class ElectionHttpAdapter
-    implements IAvailableTableQuery, IAssignedTableQuery, IElectoralStructureQuery {
+    implements IAssignedTableQuery, IElectoralStructureQuery {
   private final ElectionClient client;
 
   public ElectionHttpAdapter(ElectionClient client) {
     this.client = client;
-  }
-
-  @Override
-  public List<ElectoralTableData> findAvailableTables(Long electionId, String municipalityCode) {
-    return RemoteCalls.call(() -> client.findAvailableTables(electionId, municipalityCode)).stream()
-        .map(this::toData).toList();
   }
 
   @Override

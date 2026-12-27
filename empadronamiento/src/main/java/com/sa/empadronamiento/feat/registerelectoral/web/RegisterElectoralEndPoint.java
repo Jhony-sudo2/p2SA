@@ -37,8 +37,9 @@ public class RegisterElectoralEndPoint {
         @ApiResponse(responseCode = "400", description = "Fecha de registro faltante o inválida"),
         @ApiResponse(responseCode = "401", description = "Token ausente o inválido"),
         @ApiResponse(responseCode = "404", description = "Usuario o elección no encontrados"),
-        @ApiResponse(responseCode = "409", description = "Usuario ya empadronado, elección no disponible o sin cupo"),
-        @ApiResponse(responseCode = "422", description = "Ciudadano no elegible según los datos de RENAP")
+        @ApiResponse(responseCode = "409", description = "Usuario ya empadronado o con una solicitud en curso, elección no disponible o sin cupo"),
+        @ApiResponse(responseCode = "422", description = "Ciudadano no elegible según los datos de RENAP"),
+        @ApiResponse(responseCode = "503", description = "Un servicio no respondió; si se apartó un lugar, se libera")
     })
     public ResponseEntity<RegisterResponse> registerElectoral(
         @Parameter(description = "Identificador de la elección", example = "1")

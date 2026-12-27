@@ -24,4 +24,12 @@ public class ConsultUserEndpoint {
     UserModel user = useCase.execute(userId);
     return new ConsultUserResponse(user.id(), user.cui(), user.active());
   }
+
+  @GetMapping("/internal/v1/users/{userId}/email")
+  @Operation(summary = "Consultar el correo de una cuenta, para enviarle notificaciones",
+      security = @SecurityRequirement(name = "bearerAuth"))
+  public ConsultUserEmailResponse email(@PathVariable Long userId) {
+    UserModel user = useCase.execute(userId);
+    return new ConsultUserEmailResponse(user.id(), user.email());
+  }
 }

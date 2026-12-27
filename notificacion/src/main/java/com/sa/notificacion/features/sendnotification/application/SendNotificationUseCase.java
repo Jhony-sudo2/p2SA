@@ -2,15 +2,17 @@ package com.sa.notificacion.features.sendnotification.application;
 
 import com.sa.notificacion.application.api.INotificationService;
 import com.sa.notificacion.application.api.NotificationRequest;
+import com.sa.notificacion.application.delivery.NotificationDelivery;
+import com.sa.notificacion.application.model.NewNotificationData;
 import com.sa.notificacion.application.model.NotificationContent;
 import com.sa.notificacion.application.model.NotificationRecordData;
-import com.sa.notificacion.application.model.NotificationStatus;
 import com.sa.notificacion.application.port.out.INotificationRepository;
-import com.sa.notificacion.features.sendnotification.application.port.out.IEmailSender;
 import com.sa.notificacion.features.sendnotification.application.port.out.IRecipientDirectory;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -18,24 +20,29 @@ import org.springframework.stereotype.Service;
 @Service
 public class SendNotificationUseCase implements INotificationService {
   private static final Logger LOGGER = LoggerFactory.getLogger(SendNotificationUseCase.class);
+  /** Si el servicio se cae durante el primer envío, los reintentos lo retoman pasado este tiempo. */
+  private static final Duration FIRST_ATTEMPT_TIMEOUT = Duration.ofMinutes(2);
 
   private final IRecipientDirectory recipientDirectory;
-  private final IEmailSender emailSender;
   private final INotificationRepository notificationRepository;
+  private final NotificationDelivery notificationDelivery;
 
   public SendNotificationUseCase(
       IRecipientDirectory recipientDirectory,
-      IEmailSender emailSender,
-      INotificationRepository notificationRepository) {
+      INotificationRepository notificationRepository,
+      NotificationDelivery notificationDelivery) {
     this.recipientDirectory = recipientDirectory;
-    this.emailSender = emailSender;
     this.notificationRepository = notificationRepository;
+    this.notificationDelivery = notificationDelivery;
   }
 
   @Override
   public void send(NotificationRequest request) {
     if (request == null) {
       throw new IllegalArgumentException("Notification request is required");
+    }
+    if (request.eventId() == null) {
+      throw new IllegalArgumentException("Notification event ID is required");
     }
     if (request.recipientUserId() == null) {
       throw new IllegalArgumentException("Notification recipient user ID is required");
@@ -51,21 +58,20 @@ public class SendNotificationUseCase implements INotificationService {
     if (relatedId == null || relatedId.isBlank()) {
       throw new IllegalArgumentException("Notification transaction identifier is required");
     }
-    NotificationRecordData record = notificationRepository.createPending(
-        request.recipientUserId(), recipientEmail, relatedType, relatedId, request.template());
-    try {
-      emailSender.send(recipientEmail, content.subject(), content.body());
-    } catch (RuntimeException exception) {
-      LOGGER.warn("Notification {} failed with {}", record.id(), exception.getClass().getSimpleName());
-      notificationRepository.recordAttempt(
-          record.id(),
-          NotificationStatus.FALLIDA,
-          1,
-          OffsetDateTime.now(ZoneOffset.UTC),
-          exception.getClass().getSimpleName());
+    Optional<NotificationRecordData> notification = notificationRepository.createPending(
+        new NewNotificationData(
+            request.eventId(),
+            request.recipientUserId(),
+            recipientEmail,
+            relatedType,
+            relatedId,
+            request.template(),
+            content,
+            OffsetDateTime.now(ZoneOffset.UTC).plus(FIRST_ATTEMPT_TIMEOUT)));
+    if (notification.isEmpty()) {
+      LOGGER.info("Duplicate event ignored event={}", request.eventId());
       return;
     }
-    notificationRepository.recordAttempt(
-        record.id(), NotificationStatus.ENVIADA, 1, OffsetDateTime.now(ZoneOffset.UTC), null);
+    notificationDelivery.deliver(notification.get());
   }
 }

@@ -1,6 +1,6 @@
 package com.sa.notificacion.infrastructure.email;
 
-import com.sa.notificacion.features.sendnotification.application.port.out.IEmailSender;
+import com.sa.notificacion.application.port.out.IEmailSender;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;

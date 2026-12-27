@@ -2,9 +2,11 @@ package com.sa.empadronamiento.infrastructure.persistence;
 
 import com.sa.empadronamiento.application.model.RegisterElectoralData;
 import com.sa.empadronamiento.feat.consultregistration.application.port.out.IRegistrationQueryRepository;
+import com.sa.empadronamiento.feat.registerelectoral.application.error.AlreadyRegisteredForElectionException;
 import com.sa.empadronamiento.feat.registerelectoral.application.port.out.IRegisterElectoralRepository;
 import com.sa.empadronamiento.feat.consultelectoralroll.application.port.out.IConsultElectoralRollRepository;
 import java.util.List;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,9 +44,14 @@ public class ElectoralRegistrationAdapter
   @Transactional
   public RegisterElectoralData save(RegisterElectoralData registerElectoralData) {
     ElectoralRegistrationJpaEntity entity = toEntity(registerElectoralData);
-    ElectoralRegistrationJpaEntity saved = registrations.saveAndFlush(entity);
-    //CAMBIAR LOGICA AQUI NO VA EL EVENTO
-    return toData(saved);
+    try {
+      return toData(registrations.saveAndFlush(entity));
+    } catch (DataIntegrityViolationException exception) {
+      if (Constraints.violated(exception, "uq_registration_election_user")) {
+        throw new AlreadyRegisteredForElectionException(entity.getElectionId(), entity.getUserId());
+      }
+      throw exception;
+    }
   }
 
   private ElectoralRegistrationJpaEntity toEntity(RegisterElectoralData data) {

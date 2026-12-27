@@ -13,6 +13,7 @@ import org.springframework.security.oauth2.client.AuthorizedClientServiceOAuth2A
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientProvider;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientProviderBuilder;
 
 import org.springframework.security.oauth2.client.web.client.OAuth2ClientHttpRequestInterceptor;
@@ -51,11 +52,11 @@ public class RenapClientConfiguration {
                         ClientRegistrationRepository clientRegistrationRepository,
                         OAuth2AuthorizedClientService authorizedClientService) {
 
-                var authorizedClientProvider = OAuth2AuthorizedClientProviderBuilder.builder()
+                OAuth2AuthorizedClientProvider authorizedClientProvider = OAuth2AuthorizedClientProviderBuilder.builder()
                                 .clientCredentials()
                                 .build();
 
-                var authorizedClientManager = new AuthorizedClientServiceOAuth2AuthorizedClientManager(
+                AuthorizedClientServiceOAuth2AuthorizedClientManager authorizedClientManager = new AuthorizedClientServiceOAuth2AuthorizedClientManager(
                                 clientRegistrationRepository,
                                 authorizedClientService);
 
@@ -77,7 +78,7 @@ public class RenapClientConfiguration {
                         OAuth2AuthorizedClientManager renapAuthorizedClientManager,
                         OAuth2AuthorizedClientService authorizedClientService) {
 
-                var oauthInterceptor = new OAuth2ClientHttpRequestInterceptor(
+                OAuth2ClientHttpRequestInterceptor oauthInterceptor = new OAuth2ClientHttpRequestInterceptor(
                                 renapAuthorizedClientManager);
 
                 // Siempre utilizar el registro OAuth2 llamado "renap".

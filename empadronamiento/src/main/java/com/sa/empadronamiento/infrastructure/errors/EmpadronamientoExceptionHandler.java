@@ -1,7 +1,9 @@
 package com.sa.empadronamiento.infrastructure.errors;
 
 import com.sa.empadronamiento.application.exception.EmpadronamientoNotFoundException;
+import com.sa.empadronamiento.application.exception.RegistrationInProgressException;
 import com.sa.empadronamiento.application.exception.ServiceUnavailableException;
+import com.sa.empadronamiento.domain.SagaNotActiveException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import org.springframework.core.Ordered;
@@ -21,9 +23,15 @@ public class EmpadronamientoExceptionHandler {
     return respond(HttpStatus.NOT_FOUND, exception.getMessage(), request);
   }
 
-  @ExceptionHandler(ServiceUnavailableException.class)
+  @ExceptionHandler(RegistrationInProgressException.class)
+  public ResponseEntity<ProblemDetail> inProgress(
+      RegistrationInProgressException exception, HttpServletRequest request) {
+    return respond(HttpStatus.CONFLICT, exception.getMessage(), request);
+  }
+
+  @ExceptionHandler({ServiceUnavailableException.class, SagaNotActiveException.class})
   public ResponseEntity<ProblemDetail> unavailable(
-      ServiceUnavailableException exception, HttpServletRequest request) {
+      RuntimeException exception, HttpServletRequest request) {
     return respond(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), request);
   }
 

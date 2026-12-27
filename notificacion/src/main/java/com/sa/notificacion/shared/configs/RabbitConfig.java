@@ -14,8 +14,11 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class RabbitConfig {
     public static final String EXCHANGE = "elecciones.exchange";
-    public static final String QUEUE = "elecciones.notificaciones.queue";
-    public static final String ROUTING_KEY = "notificacion.crear";
+    public static final String REVISION_RESUELTA_QUEUE = "notificaciones.revision-resuelta.queue";
+    public static final String REVISION_RESUELTA_KEY = "revision.resuelta";
+
+    public static final String EMPADRONAMIENTO_CONFIRMADO_QUEUE = "notificaciones.empadronamiento-confirmado.queue";
+    public static final String EMPADRONAMIENTO_CONFIRMADO_KEY = "empadronamiento.confirmado";
 
     public static final String DLX = "elecciones.dlx";
     public static final String DLQ = "elecciones.notificaciones.dlq";
@@ -26,18 +29,33 @@ public class RabbitConfig {
     }
 
     @Bean
-    Queue notificacionesQueue() {
-        return QueueBuilder.durable(QUEUE)
+    Queue revisionResueltaQueue() {
+        return QueueBuilder.durable(REVISION_RESUELTA_QUEUE)
                 .deadLetterExchange(DLX)
                 .deadLetterRoutingKey(DLQ)
                 .build();
     }
 
     @Bean
-    Binding notificacionesBinding() {
-        return BindingBuilder.bind(notificacionesQueue())
+    Binding revisionResueltaBinding() {
+        return BindingBuilder.bind(revisionResueltaQueue())
                 .to(eleccionesExchange())
-                .with(ROUTING_KEY);
+                .with(REVISION_RESUELTA_KEY);
+    }
+
+    @Bean
+    Queue empadronamientoConfirmadoQueue() {
+        return QueueBuilder.durable(EMPADRONAMIENTO_CONFIRMADO_QUEUE)
+                .deadLetterExchange(DLX)
+                .deadLetterRoutingKey(DLQ)
+                .build();
+    }
+
+    @Bean
+    Binding empadronamientoConfirmadoBinding() {
+        return BindingBuilder.bind(empadronamientoConfirmadoQueue())
+                .to(eleccionesExchange())
+                .with(EMPADRONAMIENTO_CONFIRMADO_KEY);
     }
 
     @Bean

@@ -9,6 +9,7 @@ public record NotificationRecordData(
     String relatedType,
     String relatedId,
     String template,
+    NotificationContent content,
     NotificationStatus status,
     int attempts,
     OffsetDateTime createdAt,

@@ -32,4 +32,11 @@ public interface ElectoralTableRepository extends JpaRepository<ElectoralTableEn
   int reserveAvailableSeat(
       @Param("electionId") Long electionId,
       @Param("electoralTableId") Long electoralTableId);
+
+  @Modifying(clearAutomatically = true, flushAutomatically = true)
+  @Query(
+      value = "UPDATE elections.electoral_table SET capacity = capacity + 1 "
+          + "WHERE id = :electoralTableId",
+      nativeQuery = true)
+  int returnSeat(@Param("electoralTableId") Long electoralTableId);
 }

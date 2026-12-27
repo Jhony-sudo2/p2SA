@@ -1,3 +1,70 @@
+server:
+  port: ${SERVER_PORT:8084}
+
 spring:
   application:
     name: notificacion
+  config:
+    import: optional:file:.env[.properties]
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: ${HTTP_CONNECT_TIMEOUT_MS:2000}
+            read-timeout: ${HTTP_READ_TIMEOUT_MS:5000}
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/notificacion_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    connection-timeout: 5s
+    listener:
+      simple:
+        # Un evento que no se pudo procesar se reintenta con espera creciente; luego va a la cola de fallidos.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-retries: ${EVENT_MAX_RETRIES:4}
+          initial-interval: ${EVENT_RETRY_INITIAL_INTERVAL:2s}
+          multiplier: 2
+          max-interval: 30s
+  mail:
+    host: ${SMTP_HOST:smtp.gmail.com}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.starttls.enable]": true
+      "[mail.smtp.starttls.required]": true
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+
+security:
+  jwt:
+    secret-key: ${JWT_SECRET_KEY:}
+    service-token-expiration: 2m
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+
+notifications:
+  retry:
+    # Intentos en total, contando el primero. La espera entre ellos se duplica cada vez.
+    max-attempts: ${NOTIFICATION_MAX_ATTEMPTS:5}
+    initial-interval: ${NOTIFICATION_RETRY_INITIAL_INTERVAL:30s}
+    max-interval: ${NOTIFICATION_RETRY_MAX_INTERVAL:10m}
+    # Cada cuánto se buscan notificaciones por reintentar.
+    check-interval: ${NOTIFICATION_RETRY_CHECK_INTERVAL:10s}
