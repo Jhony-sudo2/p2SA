@@ -1,5 +1,6 @@
 package com.sa.votacion.application.model;
 
+import com.sa.votacion.domain.Election;
 import com.sa.votacion.domain.ElectionState;
 import java.time.OffsetDateTime;
 
@@ -10,4 +11,8 @@ public record ElectionData(
     String name,
     OffsetDateTime startDate,
     OffsetDateTime endDate,
-    ElectionState state) {}
+    ElectionState state) {
+  public Election toDomain() {
+    return new Election(id, startDate, endDate, state);
+  }
+}

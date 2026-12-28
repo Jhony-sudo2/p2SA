@@ -29,8 +29,10 @@ import com.sa.empadronamiento.domain.SagaStep;
 import com.sa.empadronamiento.domain.SagaStepResult;
 import com.sa.empadronamiento.feat.recoversagas.application.RecoverSagasUseCase;
 import com.sa.empadronamiento.feat.registerelectoral.application.error.AlreadyRegisteredForElectionException;
+import com.sa.empadronamiento.feat.registerelectoral.application.error.ElectionInvalidStateForRegistrationException;
 import com.sa.empadronamiento.feat.registerelectoral.application.error.TablesNotFoundException;
 import com.sa.empadronamiento.feat.registerelectoral.application.error.UserInvalidAgeException;
+import com.sa.empadronamiento.feat.registerelectoral.application.error.UserInvalidException;
 import com.sa.empadronamiento.feat.registerelectoral.application.port.out.IRegisterElectoralNotificationPort;
 import com.sa.empadronamiento.feat.registerelectoral.application.port.out.IRegisterElectoralRepository;
 import com.sa.empadronamiento.feat.registerelectoral.application.port.out.ISeatReservationPort;
@@ -183,6 +185,28 @@ class RegistrationSagaTest {
     assertEquals(SagaState.FALLIDA, repository.saga.getState());
 
     verifyNoInteractions(reservations, releases);
+  }
+
+  @Test
+  void rejectsACitizenDisabledInRenap() {
+    when(renap.findCitizenByCui("123")).thenReturn(Optional.of(new Citizen(
+        "123", "Ana", "Prueba", LocalDate.of(1990, 1, 1), "01", "0101", false, null)));
+
+    assertThrows(UserInvalidException.class, () -> useCase.execute(COMMAND));
+
+    assertEquals(SagaState.FALLIDA, repository.saga.getState());
+    verifyNoInteractions(reservations, releases);
+  }
+
+  @Test
+  void rejectsARegistrationAfterTheDeadline() {
+    RegisterElectoralCommand late =
+        new RegisterElectoralCommand(1L, 7L, LocalDate.of(2027, 5, 16));
+
+    assertThrows(ElectionInvalidStateForRegistrationException.class, () -> useCase.execute(late));
+
+    assertEquals(SagaState.FALLIDA, repository.saga.getState());
+    verifyNoInteractions(users, renap, reservations, releases);
   }
 
   @Test

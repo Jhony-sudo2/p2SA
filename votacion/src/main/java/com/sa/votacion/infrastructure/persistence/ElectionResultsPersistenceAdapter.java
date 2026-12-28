@@ -1,6 +1,7 @@
 package com.sa.votacion.infrastructure.persistence;
 
 import com.sa.votacion.domain.PublicOffice;
+import com.sa.votacion.domain.ResultsPublication;
 import com.sa.votacion.application.model.ElectionResultData;
 import com.sa.votacion.application.model.ElectionResultDetailData;
 import com.sa.votacion.application.port.out.IElectionResultsRepository;
@@ -38,8 +39,11 @@ public class ElectionResultsPersistenceAdapter implements IElectionResultsReposi
 
   @Override
   @Transactional(readOnly = true)
-  public long countByElectionAndPublicationState(Long electionId, String publicationState) {
-    return results.countByElectionIdAndPublicationState(electionId, publicationState);
+  public ResultsPublication findPublication(Long electionId) {
+    return new ResultsPublication(
+        results.countByElectionIdAndPublicationState(electionId, UNPUBLISHED),
+        results.countByElectionIdAndPublicationState(electionId, PRELIMINARY),
+        results.countByElectionIdAndPublicationState(electionId, FINAL));
   }
 
   @Override

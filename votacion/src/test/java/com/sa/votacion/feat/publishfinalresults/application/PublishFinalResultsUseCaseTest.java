@@ -8,11 +8,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.sa.votacion.application.exception.VotacionesConflictException;
 import com.sa.votacion.application.port.out.IElectionQueryRepository;
 import com.sa.votacion.application.port.out.IElectionResultsRepository;
 import com.sa.votacion.application.port.out.IElectionStateRepository;
+import com.sa.votacion.domain.ElectionRuleException;
 import com.sa.votacion.domain.ElectionState;
+import com.sa.votacion.domain.ResultsPublication;
 import com.sa.votacion.feat.publishfinalresults.application.port.out.IFinalResultsNotificationPort;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -35,12 +36,8 @@ class PublishFinalResultsUseCaseTest {
   void publishesPreliminaryResultsAsDefinitiveWithoutRetallying() {
     when(electionRepository.findElectionByIdForUpdate(ELECTION_ID))
         .thenReturn(Optional.of(election(ElectionState.CERRADA)));
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "PRELIMINAR"))
-        .thenReturn(4L);
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "SIN_PUBLICAR"))
-        .thenReturn(0L);
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "DEFINITIVO"))
-        .thenReturn(0L);
+    when(resultsRepository.findPublication(ELECTION_ID))
+        .thenReturn(new ResultsPublication(0, 4, 0));
     when(resultsRepository.publishFinalResults(ELECTION_ID, ELECTION_END)).thenReturn(4);
 
     PublishFinalResultsResult result = useCase.execute(
@@ -57,14 +54,10 @@ class PublishFinalResultsUseCaseTest {
   void requiresEveryResultToBePreliminaryBeforeFinalPublication() {
     when(electionRepository.findElectionByIdForUpdate(ELECTION_ID))
         .thenReturn(Optional.of(election(ElectionState.CERRADA)));
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "PRELIMINAR"))
-        .thenReturn(3L);
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "SIN_PUBLICAR"))
-        .thenReturn(1L);
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "DEFINITIVO"))
-        .thenReturn(0L);
+    when(resultsRepository.findPublication(ELECTION_ID))
+        .thenReturn(new ResultsPublication(1, 3, 0));
 
-    assertThrows(VotacionesConflictException.class,
+    assertThrows(ElectionRuleException.class,
         () -> useCase.execute(new PublishFinalResultsCommand(ELECTION_ID, ADMIN_ID, ELECTION_END)));
 
     verify(resultsRepository, never()).publishFinalResults(
@@ -77,11 +70,11 @@ class PublishFinalResultsUseCaseTest {
     when(electionRepository.findElectionByIdForUpdate(ELECTION_ID))
         .thenReturn(Optional.of(election(ElectionState.CERRADA)));
 
-    assertThrows(VotacionesConflictException.class,
+    assertThrows(ElectionRuleException.class,
         () -> useCase.execute(new PublishFinalResultsCommand(
             ELECTION_ID, ADMIN_ID, ELECTION_END.minusSeconds(1))));
 
-    verify(resultsRepository, never()).countByElectionAndPublicationState(
-        org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyString());
+    verify(resultsRepository, never()).findPublication(
+        org.mockito.ArgumentMatchers.anyLong());
   }
 }

@@ -5,7 +5,8 @@ import com.sa.votacion.application.exception.VotacionesNotFoundException;
 import com.sa.votacion.application.model.ElectionData;
 import com.sa.votacion.application.port.out.IElectionQueryRepository;
 import com.sa.votacion.application.port.out.IElectionResultsRepository;
-import com.sa.votacion.domain.ElectionState;
+import com.sa.votacion.domain.Election;
+import com.sa.votacion.domain.ResultsPublication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,25 +26,15 @@ public class PublishPreliminaryResultsUseCase {
     if (command == null || command.electionId() == null || command.publicationDate() == null) {
       throw new IllegalArgumentException("Election id and publication date are required");
     }
-    ElectionData election = electionRepository.findElectionByIdForUpdate(command.electionId())
+    Election election = electionRepository.findElectionByIdForUpdate(command.electionId())
+        .map(ElectionData::toDomain)
         .orElseThrow(() -> new VotacionesNotFoundException("Election not found"));
-    if (election.state() != ElectionState.CERRADA) {
-      throw new VotacionesConflictException("Preliminary results require a closed election");
-    }
-    if (command.publicationDate().isBefore(election.endDate())) {
-      throw new VotacionesConflictException("Preliminary results cannot be published before the election ends");
-    }
-    long unpublished = resultsRepository.countByElectionAndPublicationState(
-        command.electionId(), "SIN_PUBLICAR");
-    long allResults = unpublished
-        + resultsRepository.countByElectionAndPublicationState(command.electionId(), "PRELIMINAR")
-        + resultsRepository.countByElectionAndPublicationState(command.electionId(), "DEFINITIVO");
-    if (unpublished == 0 || unpublished != allResults) {
-      throw new VotacionesConflictException("All calculated results must be unpublished before preliminary publication");
-    }
+    election.requirePreliminaryPublicationAllowed(command.publicationDate());
+    ResultsPublication publication = resultsRepository.findPublication(command.electionId());
+    publication.requireReadyForPreliminary();
     int updated = resultsRepository.publishPreliminaryResults(
         command.electionId(), command.publicationDate());
-    if (updated != unpublished) {
+    if (updated != publication.unpublished()) {
       throw new VotacionesConflictException("Results changed while preliminary publication was being processed");
     }
     return new PublishPreliminaryResultsResult(

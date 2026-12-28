@@ -220,6 +220,19 @@
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
 				<version>0.8.16</version>
+				<configuration>
+					<excludes>
+						<exclude>com/sa/elecciones/*Application.class</exclude>
+						<exclude>com/sa/elecciones/**/web/**</exclude>
+						<exclude>com/sa/elecciones/**/infrastructure/**</exclude>
+						<exclude>com/sa/elecciones/shared/**</exclude>
+						<exclude>com/sa/elecciones/**/application/api/**</exclude>
+						<exclude>com/sa/elecciones/**/application/model/**</exclude>
+						<exclude>com/sa/elecciones/**/application/port/**</exclude>
+						<exclude>com/sa/elecciones/**/application/exception/**</exclude>
+						<exclude>com/sa/elecciones/**/application/error/**</exclude>
+					</excludes>
+				</configuration>
 				<executions>
 					<execution>
 						<id>prepare-agent</id>
@@ -244,16 +257,6 @@
 							<rules>
 								<rule>
 									<element>BUNDLE</element>
-									<excludes>
-										<exclude>com/sa/elecciones/**/web/**</exclude>
-										<exclude>com/sa/elecciones/**/infrastructure/**</exclude>
-										<exclude>com/sa/elecciones/shared/**</exclude>
-										<exclude>com/sa/elecciones/**/application/api/**</exclude>
-										<exclude>com/sa/elecciones/**/application/model/**</exclude>
-										<exclude>com/sa/elecciones/**/application/port/**</exclude>
-										<exclude>com/sa/elecciones/**/application/exception/**</exclude>
-										<exclude>com/sa/elecciones/**/application/error/**</exclude>
-									</excludes>
 									<limits>
 										<limit>
 											<counter>LINE</counter>

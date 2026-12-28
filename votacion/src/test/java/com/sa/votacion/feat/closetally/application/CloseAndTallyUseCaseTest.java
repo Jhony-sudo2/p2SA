@@ -19,6 +19,7 @@ import com.sa.votacion.application.port.out.IElectionStateRepository;
 import com.sa.votacion.application.port.out.IProcessedEventRepository;
 import com.sa.votacion.domain.ElectionState;
 import com.sa.votacion.domain.PublicOffice;
+import com.sa.votacion.domain.ResultsPublication;
 import com.sa.votacion.feat.closetally.application.port.out.ICloseAndTallyRepository;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -59,12 +60,8 @@ class CloseAndTallyUseCaseTest {
     when(tallyRepository.countAcceptedBallots(ELECTION_ID)).thenReturn(4L);
     when(tallyRepository.countAcceptedBallotsByMunicipality(ELECTION_ID, MUNICIPALITY_CODE))
         .thenReturn(4L);
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "SIN_PUBLICAR"))
-        .thenReturn(0L);
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "PRELIMINAR"))
-        .thenReturn(0L);
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "DEFINITIVO"))
-        .thenReturn(0L);
+    when(resultsRepository.findPublication(ELECTION_ID))
+        .thenReturn(new ResultsPublication(0, 0, 0));
 
     useCase.execute(command(ELECTION_END));
 
@@ -101,8 +98,8 @@ class CloseAndTallyUseCaseTest {
   @Test
   void refusesToCalculateResultsTwice() {
     givenOpenElection();
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "SIN_PUBLICAR"))
-        .thenReturn(1L);
+    when(resultsRepository.findPublication(ELECTION_ID))
+        .thenReturn(new ResultsPublication(1, 0, 0));
 
     assertThrows(VotacionesConflictException.class,
         () -> useCase.execute(command(ELECTION_END)));
@@ -112,6 +109,8 @@ class CloseAndTallyUseCaseTest {
 
   @Test
   void keepsMunicipalitiesWithoutVotesAndGroupsThemByDepartment() {
+    when(resultsRepository.findPublication(ELECTION_ID))
+        .thenReturn(new ResultsPublication(0, 0, 0));
     givenOpenElection();
     when(electionRepository.findApprovedCandidaciesByElectionId(ELECTION_ID)).thenReturn(List.of(
         candidacy(201L, PublicOffice.PRESIDENCIA, null),
@@ -141,6 +140,8 @@ class CloseAndTallyUseCaseTest {
 
   @Test
   void failsInsteadOfLosingVotesOfAnUnknownMunicipality() {
+    when(resultsRepository.findPublication(ELECTION_ID))
+        .thenReturn(new ResultsPublication(0, 0, 0));
     givenOpenElection();
     when(electionRepository.findApprovedCandidaciesByElectionId(ELECTION_ID))
         .thenReturn(List.of(candidacy(203L, PublicOffice.ALCALDIA, MUNICIPALITY_CODE)));

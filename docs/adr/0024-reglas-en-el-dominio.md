@@ -29,6 +29,10 @@ El caso de uso carga los datos, llama al dominio y guarda. El dominio decide si 
 | Revisión y corrección de partidos y candidaturas | `ReviewRequest` | monolito |
 | Formato del CUI del candidato | `Cui` (value object) | monolito |
 | Papeleta: una selección por cargo | `Ballot` | votacion |
+| Horario de votación y cuándo se publican los resultados | `Election` | votacion |
+| Paso de SIN_PUBLICAR a PRELIMINAR y a DEFINITIVO | `ResultsPublication` | votacion |
+| Plazo de empadronamiento | `Election` | empadronamiento |
+| Ciudadano habilitado y con 18 años el día de la elección | `Voter` | empadronamiento |
 | Ejecución de la SAGA | `RegistrationSaga` | empadronamiento |
 | Estados e intentos del correo | `Notification` y `RetryPolicy` | notificacion |
 

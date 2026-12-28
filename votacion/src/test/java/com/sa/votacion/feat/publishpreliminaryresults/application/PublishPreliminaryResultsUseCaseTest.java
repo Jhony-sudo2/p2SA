@@ -7,10 +7,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.sa.votacion.application.exception.VotacionesConflictException;
 import com.sa.votacion.application.port.out.IElectionQueryRepository;
 import com.sa.votacion.application.port.out.IElectionResultsRepository;
+import com.sa.votacion.domain.ElectionRuleException;
 import com.sa.votacion.domain.ElectionState;
+import com.sa.votacion.domain.ResultsPublication;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,12 +29,8 @@ class PublishPreliminaryResultsUseCaseTest {
   void publishesAllUnpublishedResultsAndStoresSubmittedDate() {
     when(electionRepository.findElectionByIdForUpdate(ELECTION_ID))
         .thenReturn(Optional.of(election(ElectionState.CERRADA)));
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "SIN_PUBLICAR"))
-        .thenReturn(4L);
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "PRELIMINAR"))
-        .thenReturn(0L);
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "DEFINITIVO"))
-        .thenReturn(0L);
+    when(resultsRepository.findPublication(ELECTION_ID))
+        .thenReturn(new ResultsPublication(4, 0, 0));
     when(resultsRepository.publishPreliminaryResults(ELECTION_ID, ELECTION_END)).thenReturn(4);
 
     PublishPreliminaryResultsResult result = useCase.execute(
@@ -49,7 +46,7 @@ class PublishPreliminaryResultsUseCaseTest {
     when(electionRepository.findElectionByIdForUpdate(ELECTION_ID))
         .thenReturn(Optional.of(election(ElectionState.CERRADA)));
 
-    assertThrows(VotacionesConflictException.class,
+    assertThrows(ElectionRuleException.class,
         () -> useCase.execute(new PublishPreliminaryResultsCommand(
             ELECTION_ID, ELECTION_END.minusSeconds(1))));
 
@@ -61,14 +58,10 @@ class PublishPreliminaryResultsUseCaseTest {
   void rejectsPartialOrPreviouslyPublishedResultSets() {
     when(electionRepository.findElectionByIdForUpdate(ELECTION_ID))
         .thenReturn(Optional.of(election(ElectionState.CERRADA)));
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "SIN_PUBLICAR"))
-        .thenReturn(3L);
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "PRELIMINAR"))
-        .thenReturn(1L);
-    when(resultsRepository.countByElectionAndPublicationState(ELECTION_ID, "DEFINITIVO"))
-        .thenReturn(0L);
+    when(resultsRepository.findPublication(ELECTION_ID))
+        .thenReturn(new ResultsPublication(3, 1, 0));
 
-    assertThrows(VotacionesConflictException.class,
+    assertThrows(ElectionRuleException.class,
         () -> useCase.execute(new PublishPreliminaryResultsCommand(ELECTION_ID, ELECTION_END)));
 
     verify(resultsRepository, never()).publishPreliminaryResults(

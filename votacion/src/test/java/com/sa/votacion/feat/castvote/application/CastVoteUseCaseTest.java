@@ -15,6 +15,7 @@ import com.sa.votacion.application.port.out.IRegistrationQueryRepository;
 import com.sa.votacion.domain.Ballot;
 import com.sa.votacion.domain.BallotRejectedException;
 import com.sa.votacion.domain.BallotSelection;
+import com.sa.votacion.domain.ElectionRuleException;
 import com.sa.votacion.domain.ElectionState;
 import com.sa.votacion.domain.PublicOffice;
 import com.sa.votacion.feat.castvote.application.port.out.ICastVoteRepository;
@@ -68,7 +69,7 @@ class CastVoteUseCaseTest {
     CastVoteCommand command = new CastVoteCommand(
         ELECTION_ID, USER_ID, ELECTION_START.minusSeconds(1), validSelections());
 
-    assertThrows(VotacionesConflictException.class, () -> useCase.execute(command));
+    assertThrows(ElectionRuleException.class, () -> useCase.execute(command));
 
     verify(voteRepository, never()).saveParticipationAndAnonymousBallot(
         org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
@@ -79,7 +80,7 @@ class CastVoteUseCaseTest {
     givenElectionOpen();
     CastVoteCommand command = new CastVoteCommand(ELECTION_ID, USER_ID, ELECTION_END, validSelections());
 
-    assertThrows(VotacionesConflictException.class, () -> useCase.execute(command));
+    assertThrows(ElectionRuleException.class, () -> useCase.execute(command));
 
     verify(voteRepository, never()).saveParticipationAndAnonymousBallot(
         org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
@@ -90,7 +91,7 @@ class CastVoteUseCaseTest {
     when(electionRepository.findElectionByIdForUpdate(ELECTION_ID))
         .thenReturn(Optional.of(election(ElectionState.CERRADA)));
 
-    assertThrows(VotacionesConflictException.class,
+    assertThrows(ElectionRuleException.class,
         () -> useCase.execute(new CastVoteCommand(ELECTION_ID, USER_ID, VOTE_DATE, validSelections())));
 
     verify(voteRepository, never()).hasVoterParticipated(ELECTION_ID, USER_ID);

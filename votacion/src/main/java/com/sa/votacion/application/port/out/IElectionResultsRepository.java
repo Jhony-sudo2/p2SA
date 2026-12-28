@@ -1,6 +1,7 @@
 package com.sa.votacion.application.port.out;
 
 import com.sa.votacion.application.model.ElectionResultData;
+import com.sa.votacion.domain.ResultsPublication;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -10,7 +11,7 @@ public interface IElectionResultsRepository {
   List<ElectionResultData> findByElectionAndScope(
       Long electionId, String scope, String scopeCode);
 
-  long countByElectionAndPublicationState(Long electionId, String publicationState);
+  ResultsPublication findPublication(Long electionId);
 
   int publishPreliminaryResults(Long electionId, OffsetDateTime publishedAt);
 

@@ -8,9 +8,10 @@ import com.sa.empadronamiento.application.model.UserData;
 import com.sa.empadronamiento.application.port.out.IElectionQueryRepository;
 import com.sa.empadronamiento.application.saga.RegistrationSagaService;
 import com.sa.empadronamiento.application.saga.SeatCompensator;
-import com.sa.empadronamiento.domain.ElectionState;
+import com.sa.empadronamiento.domain.Election;
 import com.sa.empadronamiento.domain.SagaState;
 import com.sa.empadronamiento.domain.SagaStep;
+import com.sa.empadronamiento.domain.Voter;
 import com.sa.empadronamiento.feat.registerelectoral.application.error.AlreadyRegisteredForElectionException;
 import com.sa.empadronamiento.feat.registerelectoral.application.error.CitizenNotFoundForRegistrationException;
 import com.sa.empadronamiento.feat.registerelectoral.application.error.ElectionInvalidStateForRegistrationException;
@@ -28,8 +29,6 @@ import com.sa.empadronamiento.feat.registerelectoral.application.port.out.IUserD
 import com.sa.empadronamiento.integrations.renap.api.Citizen;
 import com.sa.empadronamiento.integrations.renap.api.IRenap;
 import com.sa.empadronamiento.integrations.renap.api.IntegrationException;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -43,8 +42,6 @@ import org.springframework.stereotype.Service;
 @Service
 public class RegisterElectoralUseCase {
     private static final Logger LOGGER = LoggerFactory.getLogger(RegisterElectoralUseCase.class);
-    private static final int MINIMUM_AGE = 18;
-    private static final ZoneId ZONA = ZoneId.of("America/Guatemala");
 
     private final IUserDirectory userDirectory;
     private final IRenap renapService;
@@ -87,7 +84,7 @@ public class RegisterElectoralUseCase {
         SeatData seat;
         RegisterElectoralData saved;
         try {
-            ElectionData election = validateElection(command);
+            Election election = validateElection(command);
             sagas.stepCompleted(sagaId, step);
 
             step = SagaStep.VALIDAR_CIUDADANO;
@@ -107,7 +104,7 @@ public class RegisterElectoralUseCase {
                     citizen.departmentCode(),
                     citizen.municipalityCode(),
                     true,
-                    command.registrationDate().atStartOfDay(ZONA).toOffsetDateTime()));
+                    command.registrationDate().atStartOfDay(Election.ZONA).toOffsetDateTime()));
         } catch (RuntimeException exception) {
             undo(sagaId, step, exception);
             throw exception;
@@ -121,20 +118,18 @@ public class RegisterElectoralUseCase {
                 citizen.lastNames(),
                 citizen.birthDate(),
                 citizen.municipalityCode(),
-                saved.registeredAt().atZoneSameInstant(ZONA).toLocalDate(),
+                saved.registeredAt().atZoneSameInstant(Election.ZONA).toLocalDate(),
                 saved.electionId(),
                 saved.electoralTableId(),
                 seat.pollingStationId()
         );
     }
 
-    private ElectionData validateElection(RegisterElectoralCommand command) {
-        ElectionData election = electionRepository.findElectionById(command.electionId())
+    private Election validateElection(RegisterElectoralCommand command) {
+        Election election = electionRepository.findElectionById(command.electionId())
+                .map(ElectionData::toDomain)
                 .orElseThrow(() -> new ElectionNotFoundForRegistrationException(command.electionId()));
-        LocalDate deadline = election.voterRegistrationDeadline()
-                .atZoneSameInstant(ZONA)
-                .toLocalDate();
-        if (election.state() != ElectionState.PROGRAMADA || deadline.isBefore(command.registrationDate())) {
+        if (!election.isRegistrationOpen(command.registrationDate())) {
             throw new ElectionInvalidStateForRegistrationException(command.electionId());
         }
         if (repository.existsByElectionIdAndUserId(command.electionId(), command.userId())) {
@@ -143,7 +138,7 @@ public class RegisterElectoralUseCase {
         return election;
     }
 
-    private Citizen validateCitizen(RegisterElectoralCommand command, ElectionData election) {
+    private Citizen validateCitizen(RegisterElectoralCommand command, Election election) {
         UserData user = userDirectory.findUserById(command.userId())
                 .orElseThrow(() -> new UserNotFoundForRegistrationException(command.userId()));
         if (!user.active()) {
@@ -152,12 +147,11 @@ public class RegisterElectoralUseCase {
 
         Citizen citizen = renapService.findCitizenByCui(user.cui())
                 .orElseThrow(() -> new CitizenNotFoundForRegistrationException(command.userId()));
-        if (!citizen.enabled() || citizen.birthDate() == null) {
+        Voter voter = new Voter(citizen.enabled(), citizen.birthDate());
+        if (!voter.isEnabled()) {
             throw new UserInvalidException(command.userId());
         }
-
-        LocalDate electionDate = election.startDate().atZoneSameInstant(ZONA).toLocalDate();
-        if (citizen.birthDate().plusYears(MINIMUM_AGE).isAfter(electionDate)) {
+        if (!voter.isOfLegalAgeOn(election.getElectionDay())) {
             throw new UserInvalidAgeException(command.userId());
         }
         return citizen;

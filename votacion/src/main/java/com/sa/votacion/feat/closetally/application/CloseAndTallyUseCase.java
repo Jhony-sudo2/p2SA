@@ -73,7 +73,7 @@ public class CloseAndTallyUseCase {
         || command.evaluationDate().isBefore(election.endDate())) {
       throw new VotacionesConflictException("Election cannot be tallied before its closing date");
     }
-    if (hasResults(command.electionId())) {
+    if (resultsRepository.findPublication(command.electionId()).hasResults()) {
       throw new VotacionesConflictException("Results have already been calculated for this election");
     }
     stateRepository.changeState(election.id(), ElectionState.CERRADA);
@@ -119,12 +119,6 @@ public class CloseAndTallyUseCase {
     }
     resultsRepository.saveCalculatedResults(calculated);
     LOGGER.info("Election tallied electionId={} results={}", election.id(), calculated.size());
-  }
-
-  private boolean hasResults(Long electionId) {
-    return resultsRepository.countByElectionAndPublicationState(electionId, UNPUBLISHED) > 0
-        || resultsRepository.countByElectionAndPublicationState(electionId, "PRELIMINAR") > 0
-        || resultsRepository.countByElectionAndPublicationState(electionId, "DEFINITIVO") > 0;
   }
 
   private long countBallots(Set<String> municipalities, Long electionId) {

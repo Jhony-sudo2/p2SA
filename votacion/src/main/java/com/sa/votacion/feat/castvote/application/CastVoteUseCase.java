@@ -11,7 +11,7 @@ import com.sa.votacion.application.port.out.IRegistrationQueryRepository;
 import com.sa.votacion.domain.Ballot;
 import com.sa.votacion.domain.BallotCandidacy;
 import com.sa.votacion.domain.BallotSelection;
-import com.sa.votacion.domain.ElectionState;
+import com.sa.votacion.domain.Election;
 import com.sa.votacion.domain.PublicOffice;
 import com.sa.votacion.feat.castvote.application.port.out.ICastVoteRepository;
 import java.util.ArrayList;
@@ -45,15 +45,10 @@ public class CastVoteUseCase {
     // Se consulta antes de bloquear la elección: así una respuesta lenta no detiene los demás votos.
     Optional<RegisterElectoralData> voterRegistration = registrationRepository
         .findByElectionIdAndUserId(command.electionId(), command.userId());
-    ElectionData election = electionRepository.findElectionByIdForUpdate(command.electionId())
+    Election election = electionRepository.findElectionByIdForUpdate(command.electionId())
+        .map(ElectionData::toDomain)
         .orElseThrow(() -> new VotacionesNotFoundException("Election not found"));
-    if (election.state() != ElectionState.ABIERTA) {
-      throw new VotacionesConflictException("Election is not open for voting");
-    }
-    if (command.evaluationDate().isBefore(election.startDate())
-        || !command.evaluationDate().isBefore(election.endDate())) {
-      throw new VotacionesConflictException("Evaluation date is outside the voting period");
-    }
+    election.requireVotingOpen(command.evaluationDate());
     RegisterElectoralData registration = voterRegistration
         .orElseThrow(() -> new VotacionesConflictException("Voter is not registered for this election"));
     if (voteRepository.hasVoterParticipated(command.electionId(), command.userId())) {
@@ -61,14 +56,14 @@ public class CastVoteUseCase {
     }
 
     Ballot ballot = Ballot.cast(
-        election.id(),
+        election.getId(),
         registration.municipalityCode(),
         toSelections(command.selections()),
-        findApprovedCandidacies(election.id()));
+        findApprovedCandidacies(election.getId()));
     VoterParticipationData participation = new VoterParticipationData(
-        election.id(), command.userId(), registration.electoralTableId(), command.evaluationDate());
+        election.getId(), command.userId(), registration.electoralTableId(), command.evaluationDate());
     voteRepository.saveParticipationAndAnonymousBallot(participation, ballot);
-    return new CastVoteResult(election.id(), command.evaluationDate(), true);
+    return new CastVoteResult(election.getId(), command.evaluationDate(), true);
   }
 
   private List<BallotSelection> toSelections(List<VoteSelectionCommand> requestedSelections) {

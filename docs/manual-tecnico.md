@@ -184,13 +184,21 @@ en todos los servicios. Reiniciar no duplica los datos.
 
 ```powershell
 # En la carpeta de cada servicio
-.\mvnw.cmd test
+.\mvnw.cmd test      # unitarias y reporte de cobertura
+.\mvnw.cmd verify    # además, integración (*IT, requieren Docker) y cobertura mínima del 50 %
 ```
+
+La cobertura se mide con JaCoCo en el monolito, `empadronamiento`, `votacion` y `notificacion`. El reporte queda en
+`target/site/jacoco/index.html` y `verify` falla si las líneas cubiertas bajan del 50 %. El reporte solo incluye
+la lógica de negocio: cada `pom.xml` excluye controladores, configuración, infraestructura y DTO.
 
 | Requisito | Prueba |
 |---|---|
 | Compensación de la SAGA | `RegistrationSagaTest.compensatesWhenItFailsAfterTheReservation` (empadronamiento) |
 | Reserva repetida y concurrente | `SeatReservationIT` (monolito, requiere Docker) |
+| Votos simultáneos del mismo ciudadano | `CastVoteIT` (votacion, requiere Docker) |
+| Nombre de partido repetido | `PartyNameIT` (monolito, requiere Docker) |
+| 401 y 403 en Problem Details | `ApiSecurityIT` (empadronamiento, votacion y notificacion) y `ApiSecurityAndValidationIT` (monolito), requieren Docker |
 | Evento duplicado | `CloseAndTallyUseCaseTest.aDuplicatedEventIsNotTalliedAgain` (votacion), `PublishElectionUseCaseTest.aDuplicatedEventHasNoSecondEffect` (monolito) |
 | Problem Details ante tiempo agotado y circuito abierto | `ResilienceTest.answersProblemDetailsOnTimeoutAndStopsCallingWhenTheCircuitOpens` (votacion) |
 | Recuperación del circuito | `ResilienceTest.closesTheCircuitWhenTheServiceRecovers` (votacion) |
