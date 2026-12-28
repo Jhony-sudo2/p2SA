@@ -47,7 +47,17 @@ contra el gateway. Las instrucciones están en su [README](request/README.md).
 
 ## Imágenes en Docker Hub
 
-Con `DOCKERHUB_USER` e `IMAGE_VERSION` definidos en `.env`:
+Las seis imágenes se publican en la cuenta [`jhony19`](https://hub.docker.com/u/jhony19), con la etiqueta `2.0.0`:
+`elecciones-gateway`, `elecciones-eureka`, `elecciones-monolito`, `elecciones-empadronamiento`,
+`elecciones-votacion` y `elecciones-notificacion`.
+
+Para usarlas, define en `.env`:
+
+```properties
+DOCKERHUB_USER=jhony19
+IMAGE_VERSION=2.0.0
+```
+
 
 ```powershell
 # Publicar (requiere docker login)
