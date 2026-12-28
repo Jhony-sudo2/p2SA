@@ -1,5 +1,6 @@
 package com.sa.votacion.feat.consultballot.web;
 
+import com.transportes.common_security.decorators.RequireRole;
 import com.transportes.common_security.exceptions.InvalidUserException;
 import com.sa.votacion.feat.consultballot.application.ConsultBallotUseCase;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,11 +24,13 @@ public class ConsultBallotEndPoint {
   }
 
   @GetMapping("/v1/elections/{electionId}/ballot")
+  @RequireRole("ROLE_USER")
   @Operation(summary = "Consultar la papeleta personal",
       security = @SecurityRequirement(name = "bearerAuth"))
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Papeleta consultada"),
       @ApiResponse(responseCode = "401", description = "Se requiere autenticación"),
+      @ApiResponse(responseCode = "403", description = "Se requiere el rol ciudadano"),
       @ApiResponse(responseCode = "404", description = "Elección no encontrada"),
       @ApiResponse(responseCode = "409", description = "Ciudadano no empadronado o papeleta no disponible")
   })

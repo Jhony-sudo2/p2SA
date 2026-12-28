@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.transportes.common_security.decorators.RequireRole;
 import com.transportes.common_security.exceptions.InvalidUserException;
 import com.sa.empadronamiento.feat.registerelectoral.application.RegisterElectoralCommand;
 import com.sa.empadronamiento.feat.registerelectoral.application.RegisterElectoralUseCase;
@@ -28,6 +29,7 @@ public class RegisterElectoralEndPoint {
         this.registerElectoralUseCase = registerElectoralUseCase;
     }
     @PostMapping("/v1/elections/{electionId}/register")
+    @RequireRole("ROLE_USER")
     @Operation(summary = "Empadronar al usuario en una elección",
         description = "Asigna una mesa disponible y registra registrationDate como fecha de empadronamiento. "
             + "El usuario se identifica a partir del token Bearer.",
@@ -36,6 +38,7 @@ public class RegisterElectoralEndPoint {
         @ApiResponse(responseCode = "201", description = "Usuario empadronado"),
         @ApiResponse(responseCode = "400", description = "Fecha de registro faltante o inválida"),
         @ApiResponse(responseCode = "401", description = "Token ausente o inválido"),
+        @ApiResponse(responseCode = "403", description = "Se requiere el rol ciudadano"),
         @ApiResponse(responseCode = "404", description = "Usuario o elección no encontrados"),
         @ApiResponse(responseCode = "409", description = "Usuario ya empadronado o con una solicitud en curso, elección no disponible o sin cupo"),
         @ApiResponse(responseCode = "422", description = "Ciudadano no elegible según los datos de RENAP"),

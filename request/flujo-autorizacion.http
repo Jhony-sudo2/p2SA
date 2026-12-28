@@ -80,3 +80,29 @@ GET {{baseUrl}}/v1/elections/ELEC-2027/catalog?page=0&size=20
 
 ### 12. Ruta inexistente publica -> 404 Problem Details
 GET {{baseUrl}}/ruta-inexistente
+
+### 13. Administrador no puede votar -> 403
+POST {{baseUrl}}/v1/elections/1/votes
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "evaluationDate": "2027-06-01T12:00:00-06:00",
+  "selections": [
+    { "publicOffice": "PRESIDENCIA", "blank": true },
+    { "publicOffice": "ALCALDIA", "blank": true }
+  ]
+}
+
+### 14. Administrador no puede empadronarse -> 403
+POST {{baseUrl}}/v1/elections/1/register
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-01"
+}
+
+### 15. Revisor no tiene papeleta -> 403
+GET {{baseUrl}}/v1/elections/1/ballot
+Authorization: Bearer {{reviewerToken}}

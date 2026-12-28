@@ -16,6 +16,8 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -144,6 +146,41 @@ class ApiSecurityIT {
   void internalEndpointAcceptsServiceTokens() throws Exception {
     mockMvc.perform(get("/internal/v1/elections/1/registered-voters")
             .header(HttpHeaders.AUTHORIZATION, "Bearer " + serviceTokenIssuer.issue()))
+        .andExpect(status().isOk());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ROLE_ADMIN", "ROLE_REVIEWER"})
+  void onlyCitizensCanRegisterAsVoters(String role) throws Exception {
+    mockMvc.perform(post("/v1/elections/1/register")
+            .header(HttpHeaders.AUTHORIZATION, userToken(role))
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"registrationDate\":\"2027-05-01\"}"))
+        .andExpect(status().isForbidden())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(403));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ROLE_ADMIN", "ROLE_REVIEWER"})
+  void onlyCitizensCanConsultTheirRegistration(String role) throws Exception {
+    mockMvc.perform(get("/v1/elections/999/registration")
+            .header(HttpHeaders.AUTHORIZATION, userToken(role)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.status").value(403));
+    mockMvc.perform(get("/v1/elections/999/registration-requests")
+            .header(HttpHeaders.AUTHORIZATION, userToken(role)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.status").value(403));
+  }
+
+  @Test
+  void aCitizenPassesTheRoleCheck() throws Exception {
+    mockMvc.perform(get("/v1/elections/999/registration")
+            .header(HttpHeaders.AUTHORIZATION, userToken("ROLE_USER")))
+        .andExpect(status().isNotFound());
+    mockMvc.perform(get("/v1/elections/999/registration-requests")
+            .header(HttpHeaders.AUTHORIZATION, userToken("ROLE_USER")))
         .andExpect(status().isOk());
   }
 

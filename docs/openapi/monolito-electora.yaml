@@ -1184,6 +1184,14 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/TrackPartyResponse'
+        '403':
+          description: Se requiere el rol ciudadano
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TrackPartyResponse'
       security:
       - bearerAuth: []
   /v1/files:
@@ -1330,6 +1338,14 @@ paths:
                   $ref: '#/components/schemas/TrackCandidacyResponse'
         '401':
           description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TrackCandidacyResponse'
+        '403':
+          description: Se requiere el rol ciudadano
           content:
             '*/*':
               schema:

@@ -62,6 +62,12 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/RegisterResponse'
+        '403':
+          description: Se requiere el rol ciudadano
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
         '404':
           description: Usuario o elección no encontrados
           content:
@@ -220,6 +226,12 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/ConsultRegistrationResponse'
+        '403':
+          description: Se requiere el rol ciudadano
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultRegistrationResponse'
         '404':
           description: No existe el empadronamiento
           content:
@@ -249,7 +261,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
         '200':
-          description: OK
+          description: Solicitudes consultadas
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RegistrationRequestResponse'
+        '401':
+          description: Se requiere autenticación
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RegistrationRequestResponse'
+        '403':
+          description: Se requiere el rol ciudadano
           content:
             '*/*':
               schema:

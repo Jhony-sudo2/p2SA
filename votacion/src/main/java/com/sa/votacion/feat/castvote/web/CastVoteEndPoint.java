@@ -1,6 +1,7 @@
 package com.sa.votacion.feat.castvote.web;
 
 import com.sa.votacion.feat.castvote.application.CastVoteUseCase;
+import com.transportes.common_security.decorators.RequireRole;
 import com.transportes.common_security.exceptions.InvalidUserException;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,6 +29,7 @@ public class CastVoteEndPoint {
   }
 
   @PostMapping("/v1/elections/{electionId}/votes")
+  @RequireRole("ROLE_USER")
   @Operation(summary = "Emitir una papeleta",
       description = "evaluationDate es la fecha simulada de emisión. La papeleta guardada no contiene el identificador del votante ni de su mesa.",
       security = @SecurityRequirement(name = "bearerAuth"))
@@ -35,6 +37,7 @@ public class CastVoteEndPoint {
       @ApiResponse(responseCode = "201", description = "Voto aceptado"),
       @ApiResponse(responseCode = "400", description = "Selecciones inválidas"),
       @ApiResponse(responseCode = "401", description = "Se requiere autenticación"),
+      @ApiResponse(responseCode = "403", description = "Se requiere el rol ciudadano"),
       @ApiResponse(responseCode = "404", description = "Elección no encontrada"),
       @ApiResponse(responseCode = "409", description = "Elección cerrada, votante no habilitado o voto duplicado")
   })

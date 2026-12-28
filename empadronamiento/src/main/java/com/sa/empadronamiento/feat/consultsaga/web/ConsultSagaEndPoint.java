@@ -6,6 +6,8 @@ import com.transportes.common_security.decorators.RequireRole;
 import com.transportes.common_security.exceptions.InvalidUserException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
@@ -26,8 +28,14 @@ public class ConsultSagaEndPoint {
   }
 
   @GetMapping("/v1/elections/{electionId}/registration-requests")
+  @RequireRole("ROLE_USER")
   @Operation(summary = "Consultar mis solicitudes de empadronamiento, la más reciente primero",
       security = @SecurityRequirement(name = "bearerAuth"))
+  @ApiResponses({
+      @ApiResponse(responseCode = "200", description = "Solicitudes consultadas"),
+      @ApiResponse(responseCode = "401", description = "Se requiere autenticación"),
+      @ApiResponse(responseCode = "403", description = "Se requiere el rol ciudadano")
+  })
   public List<RegistrationRequestResponse> own(
       @PathVariable Long electionId,
       @Parameter(hidden = true) @RequestAttribute(name = "userId", required = false) Long userId) {

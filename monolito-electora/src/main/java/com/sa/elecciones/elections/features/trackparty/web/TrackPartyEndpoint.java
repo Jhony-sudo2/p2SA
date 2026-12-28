@@ -1,6 +1,7 @@
 package com.sa.elecciones.elections.features.trackparty.web;
 
 import com.sa.elecciones.elections.features.trackparty.application.TrackPartyUseCase;
+import com.sa.elecciones.shared.decorators.RequireRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,12 +23,14 @@ public class TrackPartyEndpoint {
   }
 
   @GetMapping("/v1/parties/mine")
+  @RequireRole("ROLE_USER")
   @Operation(summary = "Consultar mis partidos",
       description = "Devuelve los partidos registrados por el representante junto con el historial de revisión.",
       security = @SecurityRequirement(name = "bearerAuth"))
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Solicitudes consultadas"),
-      @ApiResponse(responseCode = "401", description = "Token ausente o inválido")
+      @ApiResponse(responseCode = "401", description = "Token ausente o inválido"),
+      @ApiResponse(responseCode = "403", description = "Se requiere el rol ciudadano")
   })
   public List<TrackPartyResponse> handle(
       @Parameter(hidden = true) @RequestAttribute("userId") Long representativeId) {

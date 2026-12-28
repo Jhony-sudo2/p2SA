@@ -58,6 +58,12 @@ paths:
             '*/*':
               schema:
                 $ref: '#/components/schemas/CastVoteResponse'
+        '403':
+          description: Se requiere el rol ciudadano
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CastVoteResponse'
         '404':
           description: Elección no encontrada
           content:
@@ -383,6 +389,12 @@ paths:
                 $ref: '#/components/schemas/ConsultBallotResponse'
         '401':
           description: Se requiere autenticación
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultBallotResponse'
+        '403':
+          description: Se requiere el rol ciudadano
           content:
             '*/*':
               schema:

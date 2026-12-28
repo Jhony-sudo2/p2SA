@@ -1,6 +1,7 @@
 package com.sa.elecciones.elections.features.trackcandidacy.web;
 
 import com.sa.elecciones.elections.features.trackcandidacy.application.TrackCandidacyUseCase;
+import com.sa.elecciones.shared.decorators.RequireRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,12 +23,14 @@ public class TrackCandidacyEndpoint {
   }
 
   @GetMapping("/v1/candidacies/mine")
+  @RequireRole("ROLE_USER")
   @Operation(summary = "Consultar mis candidaturas",
       description = "Devuelve las candidaturas registradas por el representante y su historial de revisión.",
       security = @SecurityRequirement(name = "bearerAuth"))
   @ApiResponses({
       @ApiResponse(responseCode = "200", description = "Solicitudes consultadas"),
-      @ApiResponse(responseCode = "401", description = "Token ausente o inválido")
+      @ApiResponse(responseCode = "401", description = "Token ausente o inválido"),
+      @ApiResponse(responseCode = "403", description = "Se requiere el rol ciudadano")
   })
   public List<TrackCandidacyResponse> handle(
       @Parameter(hidden = true) @RequestAttribute("userId") Long representativeId) {

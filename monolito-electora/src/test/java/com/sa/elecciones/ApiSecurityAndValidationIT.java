@@ -12,6 +12,8 @@ import com.sa.elecciones.users.application.model.AuthenticatedUser;
 import com.sa.elecciones.users.application.port.out.ITokenIssuer;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -144,6 +146,22 @@ class ApiSecurityAndValidationIT {
     mockMvc.perform(api(get(CONTEXT + "/v1/elections/999999/participation")))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.status").value(404));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/v1/parties/mine", "/v1/candidacies/mine"})
+  void onlyCitizensCanTrackTheirRequests(String path) throws Exception {
+    mockMvc.perform(api(get(CONTEXT + path))
+        .header(HttpHeaders.AUTHORIZATION, bearer("ROLE_ADMIN")))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.status").value(403));
+    mockMvc.perform(api(get(CONTEXT + path))
+        .header(HttpHeaders.AUTHORIZATION, bearer("ROLE_REVIEWER")))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.status").value(403));
+    mockMvc.perform(api(get(CONTEXT + path))
+        .header(HttpHeaders.AUTHORIZATION, bearer("ROLE_USER")))
+        .andExpect(status().isOk());
   }
 
   private MockHttpServletRequestBuilder api(MockHttpServletRequestBuilder builder) {

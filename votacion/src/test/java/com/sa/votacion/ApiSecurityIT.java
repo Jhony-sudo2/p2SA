@@ -16,6 +16,8 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -127,6 +129,36 @@ class ApiSecurityIT {
   @Test
   void participationIsPublic() throws Exception {
     mockMvc.perform(get("/v1/elections/999/participation"))
+        .andExpect(status().isNotFound());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ROLE_ADMIN", "ROLE_REVIEWER"})
+  void onlyCitizensCanVote(String role) throws Exception {
+    mockMvc.perform(post("/v1/elections/1/votes")
+            .header(HttpHeaders.AUTHORIZATION, userToken(role))
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"evaluationDate\":\"2027-06-01T12:00:00-06:00\",\"selections\":[{\"publicOffice\":\"PRESIDENCIA\",\"blank\":true},{\"publicOffice\":\"ALCALDIA\",\"blank\":true}]}"))
+        .andExpect(status().isForbidden())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(403));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ROLE_ADMIN", "ROLE_REVIEWER"})
+  void onlyCitizensCanConsultTheirBallot(String role) throws Exception {
+    mockMvc.perform(get("/v1/elections/999/ballot")
+            .header(HttpHeaders.AUTHORIZATION, userToken(role)))
+        .andExpect(status().isForbidden())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.status").value(403));
+  }
+
+  /** Con el rol correcto llega al caso de uso, que no encuentra la elección. */
+  @Test
+  void aCitizenPassesTheRoleCheckForTheBallot() throws Exception {
+    mockMvc.perform(get("/v1/elections/999/ballot")
+            .header(HttpHeaders.AUTHORIZATION, userToken("ROLE_USER")))
         .andExpect(status().isNotFound());
   }
 
