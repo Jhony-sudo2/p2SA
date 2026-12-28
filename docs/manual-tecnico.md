@@ -23,7 +23,10 @@ arquitectura distribuida.
 El monolito se registra en Eureka con el nombre `elecciones`. En Docker Compose solo se publican el Gateway y
 las consolas.
 
-Los diagramas C4 de contexto y contenedores y el de secuencia de la SAGA están en [`diagramas/`](diagramas/).
+![Arquitectura general del sistema](diagramas/arquitectura.png)
+
+Los demás diagramas (C4 de contexto y contenedores, secuencia de la SAGA y bases de datos) están en el
+[índice de la documentación](README.md#diagramas).
 
 ### Tecnologías
 

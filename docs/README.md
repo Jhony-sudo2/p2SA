@@ -15,7 +15,16 @@ Evolución del monolito electoral a microservicios. El arranque está en el [REA
 | [privacidad-del-voto.md](privacidad-del-voto.md) | Cómo se evita relacionar a un ciudadano con sus selecciones |
 | [demostraciones.md](demostraciones.md) | Pasos para mostrar la compensación, el evento duplicado, el circuito abierto y los 401/403 |
 
-Los diagramas van en [`diagramas/`](diagramas/).
+## Diagramas
+
+| Diagrama | Contenido |
+|---|---|
+| [arquitectura.png](diagramas/arquitectura.png) | Vista general: gateway, Eureka, servicios, bases de datos, RabbitMQ y sistemas externos |
+| [contexto.png](diagramas/contexto.png) | C4 de contexto |
+| [contenedores.png](diagramas/contenedores.png) | C4 de contenedores, con las llamadas HTTP y los eventos |
+| [saga.png](diagramas/saga.png) | Secuencia de la SAGA de empadronamiento |
+| [saga-compensacion.png](diagramas/saga-compensacion.png) | Secuencia de la SAGA cuando se compensa |
+| [db/](diagramas/db/) | Base de datos de cada servicio |
 
 ## Decisiones de arquitectura (ADR)
 

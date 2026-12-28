@@ -47,7 +47,7 @@ presidencial. Los centros se crean en 0905, donde vive X.
 ## Archivo principal: flujo completo
 
 `00-flujo-completo-demostracion.http` recorre todo el sistema en orden en un solo archivo
-(223 solicitudes, con casos positivos y negativos). Usa 2 departamentos (01 y 09), 4 municipios
+(214 solicitudes, con casos positivos y negativos). Usa 2 departamentos (01 y 09), 4 municipios
 (0102, 0105, 0905, 0907) con 5 centros y 9 mesas, 4 partidos (A, B y D aprobados; C rechazado) y 15
 candidaturas aprobadas. Al final hay 8 empadronados y 7 papeletas; la cabecera del archivo documenta
 el resultado esperado (presidencia nacional: A 3, B 2, D 1 y 1 voto en blanco; participacion 87.50 %).
