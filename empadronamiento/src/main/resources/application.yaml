@@ -28,6 +28,19 @@ spring:
     username: ${RABBITMQ_USERNAME:guest}
     password: ${RABBITMQ_PASSWORD:guest}
     connection-timeout: 5s
+    # El traceId viaja en los encabezados del mensaje.
+    template:
+      observation-enabled: true
+    listener:
+      simple:
+        observation-enabled: true
+        # Un evento que no se pudo procesar se reintenta con espera creciente; luego va a la cola de fallidos.
+        default-requeue-rejected: false
+        retry:
+          enabled: true
+          max-retries: ${EVENT_MAX_RETRIES:4}
+          initial-interval: ${EVENT_RETRY_INITIAL_INTERVAL:2s}
+          multiplier: 2
   # Cliente OAuth2 de RENAP
   security:
     oauth2:
@@ -49,10 +62,11 @@ security:
   jwt:
     secret-key: ${JWT_SECRET_KEY:}
     service-token-expiration: 2m
-  # Documentación OpenAPI: no requiere token.
+  # Documentación OpenAPI y health check: no requieren token.
   public:
     routes:
       - "GET:/v3/api-docs"
+      - "GET:/actuator/health"
 
 eureka:
   client:
@@ -70,3 +84,27 @@ saga:
   recovery-delay: ${SAGA_RECOVERY_DELAY:10s}
   # Una SAGA en curso sin avances por más tiempo se da por fallida y se compensa.
   stale-after: ${SAGA_STALE_AFTER:2m}
+
+resilience:
+  retry:
+    # Intentos en total, contando el primero. La espera entre ellos se duplica cada vez.
+    max-attempts: ${HTTP_RETRY_MAX_ATTEMPTS:3}
+    initial-interval: ${HTTP_RETRY_INITIAL_INTERVAL:300ms}
+  bulkhead:
+    # Llamadas simultáneas al monolito y cuánto espera una llamada a que se desocupe un lugar.
+    max-concurrent-calls: ${BULKHEAD_MAX_CONCURRENT_CALLS:20}
+    max-wait: ${BULKHEAD_MAX_WAIT:500ms}
+
+management:
+  endpoint:
+    health:
+      # Muestra el estado de cada componente (db, rabbit), sin detalles de conexión.
+      show-components: always
+
+logging:
+  structured:
+    format:
+      console: logstash
+    json:
+      add:
+        service: ${spring.application.name}

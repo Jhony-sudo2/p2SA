@@ -19,6 +19,7 @@ import org.mockito.Mockito;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 
@@ -76,6 +77,14 @@ public class JwtAuthFilterTest {
         assertEquals(
                 HttpStatus.UNAUTHORIZED,
                 exchange.getResponse().getStatusCode());
+        assertEquals(
+                MediaType.APPLICATION_PROBLEM_JSON,
+                exchange.getResponse().getHeaders().getContentType());
+        assertEquals(
+                "{\"type\":\"about:blank\",\"title\":\"Unauthorized\",\"status\":401,"
+                        + "\"detail\":\"A valid Bearer token is required\","
+                        + "\"instance\":\"/api/private/resource\"}",
+                exchange.getResponse().getBodyAsString().block());
 
         verify(chain, never())
                 .filter(any());

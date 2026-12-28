@@ -1,74 +1,33 @@
 ﻿# Sistema electoral modular
 
-Backend REST de una simulación electoral (Proyecto 1, Software Avanzado, diciembre 2026).
+Backend REST de una simulación electoral. En el Proyecto 2 conserva usuarios, elecciones, centros, mesas,
+partidos, candidaturas y archivos; el empadronamiento, la votación y las notificaciones son servicios aparte.
 
 - **Arquitectura:** monolito modular con Vertical Slice Architecture y Request-Endpoint-Response.
 - **Persistencia:** PostgreSQL y Flyway.
 - **Seguridad:** JWT.
-- **Integraciones reales:** RENAP simulado, correo SMTP y almacenamiento de objetos S3 (Silo).
+- **Integraciones reales:** RENAP simulado y almacenamiento de objetos S3 (Silo).
 
-**Documentación:** el [manual técnico](docs/manual-tecnico.md) reúne arquitectura, C4, modelo físico,
-ADR, estrategia RENAP y privacidad del voto.
+**Documentación:** está en la carpeta [`docs/`](../docs/README.md) de la raíz.
 
 ## Requisitos
 
 - Docker y Docker Compose.
 - Para compilar y probar fuera de Docker: JDK 21 (el Maven Wrapper descarga Maven).
-- Credenciales de RENAP entregadas por el curso, y una cuenta de Gmail con contraseña de aplicación
-  para el correo.
+- Credenciales de RENAP entregadas por el curso.
 
-## Arranque con Docker Compose
+## Arranque
 
-1. Copia `.env.example` a `.env` y completa los valores. Nunca subas `.env` a Git.
-   - Base de datos (`DB_*`) y clave JWT (`JWT_SECRET_KEY`: Base64 de al menos 32 bytes aleatorios).
-   - RENAP (`RENAP_CLIENT_ID`, `RENAP_CLIENT_SECRET`) y correo (`SMTP_USERNAME`, `SMTP_PASSWORD`).
-   - Silo (`MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, buckets).
-   - Cuentas operativas: `INITIAL_USERS_ENABLED=true` y las variables `INITIAL_ADMIN_*` e
-     `INITIAL_REVIEWER_*`. Se crean una sola vez al arrancar, y un arranque posterior no
-     sobrescribe contraseñas.
-   - Datos de demostración (opcional): `SPRING_PROFILES_ACTIVE=demo`, `DEMO_EMAIL_LOCAL` y
-     `DEMO_EMAIL_DOMAIN`.
-2. Inicia el sistema:
+El monolito arranca con el resto del sistema desde la carpeta raíz del repositorio; los pasos y la
+publicación en Docker Hub están en el [README principal](../README.md).
 
-   ```powershell
-   docker compose up -d --build
-   ```
-
-| Servicio | URL |
-|---|---|
-| API | `http://localhost:8080/api` |
-| Swagger UI | `http://localhost:8080/api/swagger-ui.html` |
-| OpenAPI | `http://localhost:8080/api/v3/api-docs` |
-| Consola de Silo | `http://localhost:9001` |
-
-- **Persistencia:** PostgreSQL usa el volumen `postgres-data` y Silo el volumen
-  `object-storage-data`.
+- **Cuentas operativas:** con `INITIAL_USERS_ENABLED=true` y las variables `INITIAL_*`, se crean una
+  sola vez al arrancar; un arranque posterior no sobrescribe contraseñas.
 - **Migraciones:** Flyway migra el esquema al arrancar.
-- **Fallos de correo:** si el SMTP falla, la notificación queda como `FALLIDA` y el trámite no se
-  revierte.
-
-## Imagen en Docker Hub
-
-Construir, etiquetar y publicar (requiere `docker login`; las credenciales de Docker Hub no están en
-el repositorio):
-
-```powershell
-docker compose build app
-docker tag elecciones-api:local <usuario>/elecciones-api:1.0.0
-docker push <usuario>/elecciones-api:1.0.0
-```
-
-Arrancar desde la imagen publicada, sin compilar:
-
-```powershell
-# en .env: APP_IMAGE=<usuario>/elecciones-api:1.0.0
-docker compose pull app
-docker compose up -d --no-build
-```
 
 ## Perfil de demostración y datos ficticios mínimos
 
-`compose.yaml` arranca por defecto con `SPRING_PROFILES_ACTIVE=demo`. Con `INITIAL_USERS_ENABLED=true`
+El `compose.yaml` de la raíz arranca por defecto con `SPRING_PROFILES_ACTIVE=demo`. Con `INITIAL_USERS_ENABLED=true`
 y las cuentas `INITIAL_*` definidas, la aplicación queda con los datos mínimos del enunciado **sin
 ejecutar ningún script**:
 
@@ -78,22 +37,22 @@ ejecutar ningún script**:
   transacción y crea la elección `ELEC-CARGA-2027` completa y PUBLICADA:
   - 3 partidos aprobados, y solicitudes pendientes, observadas y rechazadas;
   - 39 centros y 39 mesas en 39 municipios de 6 departamentos;
-  - 50 empadronados y 30 papeletas, con resultados definitivos publicados.
+  - el padrón, las papeletas, los resultados y los correos los cargan los otros servicios.
 - Solo carga si la elección no existe, así que reiniciar no duplica nada.
 
 Sin Docker (`.\mvnw.cmd spring-boot:run`), el perfil también se toma de `SPRING_PROFILES_ACTIVE` en
 `.env`. Para arrancar sin datos de demostración, define `SPRING_PROFILES_ACTIVE=default` en `.env`. Tabla
-completa en el [manual técnico](docs/manual-tecnico.md#datos-ficticios) y detalle de las cuentas en
-[requests/README.md](requests/README.md#perfil-de-demostración).
+completa en el [manual técnico](../docs/manual-tecnico.md#11-datos-ficticios) y detalle de las cuentas en
+[request/README.md](../request/README.md#perfil-de-demostración).
 
 ## Colección de peticiones
 
-- **Herramienta:** extensión **REST Client** de VS Code (archivos `.http` en [`requests/`](requests/)).
+- **Herramienta:** extensión **REST Client** de VS Code (archivos `.http` en [`request/`](../request/) de la raíz).
 - **Orden de ejecución:**
-  1. `requests/00-flujo-completo-demostracion.http`: flujo completo de arriba hacia abajo, con casos
+  1. `request/00-flujo-completo-demostracion.http`: flujo completo de arriba hacia abajo, con casos
      positivos y negativos.
   2. Como alternativa, los archivos `flujo-*.http` por módulo, en el orden de la tabla de
-     [requests/README.md](requests/README.md#archivos-por-modulo).
+     [request/README.md](../request/README.md#archivos-por-modulo).
 - **Variables:** cada archivo hace su propio login y captura tokens e ids con `# @name`. Las variables
   no contienen secretos; solo hay que ajustar `@reviewerPassword` (y las credenciales del
   administrador si difieren) a tu `.env`, y poner los CUI reservados de RENAP que entrega el curso.
@@ -109,7 +68,6 @@ completa en el [manual técnico](docs/manual-tecnico.md#datos-ficticios) y detal
 
 - Las pruebas de integración requieren Docker.
 - El reporte queda en `target/site/jacoco/index.html`.
-- Resultados y alcance de la cobertura: [docs/pruebas.md](docs/pruebas.md).
 
 ## Almacenamiento de archivos
 
@@ -119,17 +77,14 @@ otro público.
 - `GET /api/files?fileId=…` solo entrega logotipos y fotografías aprobados.
 - `GET /api/v1/files?fileId=…` exige JWT. El representante accede a sus documentos; revisores y
   administradores, a cualquiera.
-- Existe un adaptador de carpeta local (`STORAGE_PROVIDER=local`) como alternativa autorizada; la
-  justificación está en el [ADR-0002](docs/adr/0002-integraciones-externas.md).
+- Existe un adaptador de carpeta local (`STORAGE_PROVIDER=local`) como alternativa autorizada.
 
 ## Documentación
 
 | Documento | Contenido |
 |---|---|
-| [Manual técnico](docs/manual-tecnico.md) | Índice, tecnologías, módulos, seguridad, configuración y datos ficticios |
-| [Arquitectura](docs/architecture.md) | Diagrama de arquitectura, C4 de contexto y contenedores, despliegue, secuencias y estados |
-| [Modelo físico](docs/data-model.md) | Tablas, columnas, claves y restricciones |
-| [ADR-0001](docs/adr/0001-monolito-modular.md) | Límites del monolito modular |
-| [ADR-0002](docs/adr/0002-integraciones-externas.md) | Selección de servicios externos |
-| [Estrategia RENAP](docs/estrategia-renap.md) | Estrategia, duplicados, vigencia, errores y datos personales |
-| [Consistencia y privacidad del voto](docs/consistencia-privacidad-voto.md) | Una papeleta por ciudadano y secreto del voto |
+| [Manual técnico](../docs/manual-tecnico.md) | Arquitectura, seguridad, resiliencia, configuración, datos ficticios y pruebas |
+| [Propiedad de los datos](../docs/propiedad-de-datos.md) | Qué datos conserva el monolito |
+| [Contratos de la API](../docs/contratos-api.md) | Endpoints, con los internos identificados |
+| [Decisiones de arquitectura](../docs/README.md#decisiones-de-arquitectura-adr) | ADR |
+| [Privacidad del voto](../docs/privacidad-del-voto.md) | Cómo se evita relacionar a un ciudadano con sus selecciones |

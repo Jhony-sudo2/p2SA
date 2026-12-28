@@ -13,31 +13,33 @@ import org.springframework.stereotype.Component;
 public class ElectionHttpAdapter
     implements IAssignedTableQuery, IElectoralStructureQuery {
   private final ElectionClient client;
+  private final RemoteCalls remoteCalls;
 
-  public ElectionHttpAdapter(ElectionClient client) {
+  public ElectionHttpAdapter(ElectionClient client, RemoteCalls remoteCalls) {
     this.client = client;
+    this.remoteCalls = remoteCalls;
   }
 
   @Override
   public List<ElectoralTableData> findTablesByElectionId(Long electionId) {
-    return RemoteCalls.call(() -> client.findTables(electionId)).stream()
+    return remoteCalls.call(() -> client.findTables(electionId)).stream()
         .map(this::toData).toList();
   }
 
   @Override
   public List<PollingStationData> findStationsByElectionId(Long electionId) {
-    return RemoteCalls.call(() -> client.findStations(electionId)).stream()
+    return remoteCalls.call(() -> client.findStations(electionId)).stream()
         .map(this::toData).toList();
   }
 
   @Override
   public Optional<ElectoralTableData> findTableById(Long tableId) {
-    return RemoteCalls.find(() -> client.findTable(tableId)).map(this::toData);
+    return remoteCalls.find(() -> client.findTable(tableId)).map(this::toData);
   }
 
   @Override
   public Optional<PollingStationData> findStationById(Long stationId) {
-    return RemoteCalls.find(() -> client.findStation(stationId)).map(this::toData);
+    return remoteCalls.find(() -> client.findStation(stationId)).map(this::toData);
   }
 
   private ElectoralTableData toData(ElectoralTableResponse table) {

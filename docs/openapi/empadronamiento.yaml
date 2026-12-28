@@ -1,0 +1,724 @@
+openapi: 3.1.0
+info:
+  title: API de Empadronamiento
+  description: Empadronamiento de ciudadanos, padrón y ejecuciones de la SAGA.
+  version: v1
+servers:
+- url: http://localhost:8082
+  description: Acceso directo al servicio en local
+tags:
+- name: Empadronamiento
+  description: Padrón y capacidad de mesas para administración electoral
+- name: Demostración
+  description: Solo disponible en el perfil demo
+- name: Interno
+  description: Solo para otros servicios; exige un token de servicio
+paths:
+  /v1/elections/{electionId}/register:
+    post:
+      tags:
+      - Empadronamiento
+      summary: Empadronar al usuario en una elección
+      description: Asigna una mesa disponible y registra registrationDate como fecha de empadronamiento. El usuario
+        se identifica a partir del token Bearer.
+      operationId: registerElectoral
+      parameters:
+      - name: electionId
+        in: path
+        description: Identificador de la elección
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterElectoralRequest'
+        required: true
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '201':
+          description: Usuario empadronado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          description: Fecha de registro faltante o inválida
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '404':
+          description: Usuario o elección no encontrados
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '409':
+          description: Usuario ya empadronado o con una solicitud en curso, elección no disponible o sin cupo
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '422':
+          description: Ciudadano no elegible según los datos de RENAP
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '503':
+          description: Un servicio no respondió; si se apartó un lugar, se libera
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+      security:
+      - bearerAuth: []
+  /v1/demo/registration-fault:
+    post:
+      tags:
+      - Demostración
+      summary: Hacer fallar el siguiente empadronamiento después de reservar el lugar
+      operationId: arm
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '204':
+          description: No Content
+      security:
+      - bearerAuth: []
+  /v1/registration-sagas:
+    get:
+      tags:
+      - Empadronamiento
+      summary: Consultar las ejecuciones de la SAGA de empadronamiento
+      operationId: search
+      parameters:
+      - name: electionId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: state
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - INICIADA
+          - COMPLETADA
+          - COMPENSANDO
+          - COMPENSADA
+          - FALLIDA
+      - name: page
+        in: query
+        description: Página iniciando en cero
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: size
+        in: query
+        description: Filas por página, máximo 100
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/SagaPageResponse'
+      security:
+      - bearerAuth: []
+  /v1/registration-sagas/{sagaId}:
+    get:
+      tags:
+      - Empadronamiento
+      summary: Consultar una ejecución con sus pasos
+      operationId: detail
+      parameters:
+      - name: sagaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/SagaDetailResponse'
+      security:
+      - bearerAuth: []
+  /v1/elections/{electionId}/registration:
+    get:
+      tags:
+      - Empadronamiento
+      summary: Consultar el empadronamiento propio
+      operationId: handle
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '200':
+          description: Asignación electoral consultada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultRegistrationResponse'
+        '401':
+          description: Se requiere autenticación
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultRegistrationResponse'
+        '404':
+          description: No existe el empadronamiento
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultRegistrationResponse'
+      security:
+      - bearerAuth: []
+  /v1/elections/{electionId}/registration-requests:
+    get:
+      tags:
+      - Empadronamiento
+      summary: Consultar mis solicitudes de empadronamiento, la más reciente primero
+      operationId: own
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RegistrationRequestResponse'
+      security:
+      - bearerAuth: []
+  /v1/elections/{electionId}/electoral-roll:
+    get:
+      tags:
+      - Empadronamiento
+      summary: Consultar padrón y ocupación de mesas
+      operationId: handle_1
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: departmentCode
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: municipalityCode
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: pollingStationId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: electoralTableId
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: page
+        in: query
+        description: Página iniciando en cero
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+        example: 0
+      - name: size
+        in: query
+        description: Filas por página, máximo 100
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+        example: 20
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '200':
+          description: Padrón y ocupación consultados
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultElectoralRollResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultElectoralRollResponse'
+        '403':
+          description: Se requiere rol administrador
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultElectoralRollResponse'
+        '404':
+          description: Elección no encontrada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultElectoralRollResponse'
+        '400':
+          description: Filtros o paginación inválidos
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultElectoralRollResponse'
+      security:
+      - bearerAuth: []
+  /internal/v1/elections/{electionId}/registrations/{userId}:
+    get:
+      tags:
+      - Interno
+      summary: Consultar el empadronamiento de un ciudadano
+      operationId: findRegistration
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PadronRegistrationResponse'
+      security:
+      - bearerAuth: []
+  /internal/v1/elections/{electionId}/registered-voters:
+    get:
+      tags:
+      - Interno
+      summary: Contar los empadronados por municipio
+      operationId: countRegisteredVoters
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RegisteredVotersResponse'
+      security:
+      - bearerAuth: []
+components:
+  schemas:
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+        properties:
+          type: object
+          additionalProperties: {}
+    RegisterElectoralRequest:
+      type: object
+      properties:
+        registrationDate:
+          type: string
+          format: date
+      required:
+      - registrationDate
+    RegisterResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        cui:
+          type: string
+        name:
+          type: string
+        lastName:
+          type: string
+        birthDate:
+          type: string
+          format: date
+        municipalityCode:
+          type: string
+        registeredAt:
+          type: string
+          format: date
+        electionId:
+          type: integer
+          format: int64
+        assignedTableId:
+          type: integer
+          format: int64
+        assignedPollingStationId:
+          type: integer
+          format: int64
+    SagaPageResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SagaResponse'
+        total:
+          type: integer
+          format: int64
+    SagaResponse:
+      type: object
+      properties:
+        sagaId:
+          type: string
+          format: uuid
+        electionId:
+          type: integer
+          format: int64
+        userId:
+          type: integer
+          format: int64
+        state:
+          type: string
+          enum:
+          - INICIADA
+          - COMPLETADA
+          - COMPENSANDO
+          - COMPENSADA
+          - FALLIDA
+        electoralTableId:
+          type: integer
+          format: int64
+        failureReason:
+          type: string
+        releaseAttempts:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SagaDetailResponse:
+      type: object
+      properties:
+        saga:
+          $ref: '#/components/schemas/SagaResponse'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/SagaStepData'
+    SagaStepData:
+      type: object
+      properties:
+        step:
+          type: string
+          enum:
+          - VALIDAR_ELECCION
+          - VALIDAR_CIUDADANO
+          - RESERVAR_LUGAR
+          - REGISTRAR_PADRON
+          - CONFIRMAR
+          - LIBERAR_LUGAR
+          - RECUPERAR
+        result:
+          type: string
+          enum:
+          - INICIADO
+          - COMPLETADO
+          - FALLIDO
+        detail:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+    ConsultRegistrationResponse:
+      type: object
+      properties:
+        electionId:
+          type: integer
+          format: int64
+        electionCode:
+          type: string
+        electionName:
+          type: string
+        departmentCode:
+          type: string
+        municipalityCode:
+          type: string
+        pollingStationCode:
+          type: string
+        pollingStationName:
+          type: string
+        address:
+          type: string
+        electoralTableCode:
+          type: string
+        registeredAt:
+          type: string
+          format: date-time
+    RegistrationRequestResponse:
+      type: object
+      properties:
+        sagaId:
+          type: string
+          format: uuid
+        electionId:
+          type: integer
+          format: int64
+        state:
+          type: string
+          enum:
+          - INICIADA
+          - COMPLETADA
+          - COMPENSANDO
+          - COMPENSADA
+          - FALLIDA
+        failureReason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ConsultElectoralRollResponse:
+      type: object
+      properties:
+        electionId:
+          type: integer
+          format: int64
+        registrations:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegistrationEntry'
+        tables:
+          type: array
+          items:
+            $ref: '#/components/schemas/TableOccupancy'
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalRegistrations:
+          type: integer
+          format: int64
+    RegistrationEntry:
+      type: object
+      properties:
+        registrationId:
+          type: integer
+          format: int64
+        userId:
+          type: integer
+          format: int64
+        departmentCode:
+          type: string
+        municipalityCode:
+          type: string
+        pollingStationId:
+          type: integer
+          format: int64
+        pollingStationCode:
+          type: string
+        pollingStationName:
+          type: string
+        address:
+          type: string
+        electoralTableId:
+          type: integer
+          format: int64
+        electoralTableCode:
+          type: string
+        registeredAt:
+          type: string
+          format: date-time
+    TableOccupancy:
+      type: object
+      properties:
+        electoralTableId:
+          type: integer
+          format: int64
+        pollingStationId:
+          type: integer
+          format: int64
+        pollingStationCode:
+          type: string
+        pollingStationName:
+          type: string
+        departmentCode:
+          type: string
+        municipalityCode:
+          type: string
+        electoralTableCode:
+          type: string
+        initialCapacity:
+          type: integer
+          format: int64
+        occupied:
+          type: integer
+          format: int64
+        available:
+          type: integer
+          format: int64
+        occupancyPercentage:
+          type: number
+    PadronRegistrationResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        electionId:
+          type: integer
+          format: int64
+        userId:
+          type: integer
+          format: int64
+        electoralTableId:
+          type: integer
+          format: int64
+        departmentCode:
+          type: string
+        municipalityCode:
+          type: string
+        enabledAtRegistration:
+          type: boolean
+        registeredAt:
+          type: string
+          format: date-time
+    RegisteredVotersResponse:
+      type: object
+      properties:
+        departmentCode:
+          type: string
+        municipalityCode:
+          type: string
+        registeredVoters:
+          type: integer
+          format: int64
+  securitySchemes:
+    bearerAuth:
+      type: http
+      description: Token JWT de acceso
+      scheme: bearer
+      bearerFormat: JWT

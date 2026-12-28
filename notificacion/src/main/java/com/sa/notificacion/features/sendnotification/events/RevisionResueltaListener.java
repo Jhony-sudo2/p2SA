@@ -5,12 +5,15 @@ import com.sa.notificacion.application.api.NotificationRequest;
 import com.sa.notificacion.shared.configs.RabbitConfig;
 import java.util.HashMap;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
 /** Adaptador de entrada: convierte el evento en una solicitud para el caso de uso. */
 @Component
 public class RevisionResueltaListener {
+  private static final Logger LOGGER = LoggerFactory.getLogger(RevisionResueltaListener.class);
   private static final String TEMPLATE = "ELECTION_REVIEW_COMPLETED";
   private static final int SUPPORTED_VERSION = 1;
 
@@ -22,6 +25,7 @@ public class RevisionResueltaListener {
 
   @RabbitListener(queues = RabbitConfig.REVISION_RESUELTA_QUEUE)
   public void handle(RevisionResueltaEvent event) {
+    LOGGER.info("Event received type={} event={}", event.type(), event.eventId());
     if (event.version() != SUPPORTED_VERSION) {
       throw new IllegalArgumentException("Unsupported event version: " + event.version());
     }

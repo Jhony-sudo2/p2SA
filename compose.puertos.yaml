@@ -1,0 +1,14 @@
+#publica el puerto de cada servicio
+services:
+  monolito:
+    ports:
+      - "127.0.0.1:8081:8081"
+  empadronamiento:
+    ports:
+      - "127.0.0.1:8082:8082"
+  votacion:
+    ports:
+      - "127.0.0.1:8083:8083"
+  notificacion:
+    ports:
+      - "127.0.0.1:8084:8084"

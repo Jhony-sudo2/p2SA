@@ -1,0 +1,7 @@
+# Perfil de demostracion: activar con SPRING_PROFILES_ACTIVE=demo.
+# Agrega los datos ficticios (db/demo) a las migraciones del esquema.
+spring:
+  flyway:
+    locations:
+      - classpath:db/migration
+      - classpath:db/demo

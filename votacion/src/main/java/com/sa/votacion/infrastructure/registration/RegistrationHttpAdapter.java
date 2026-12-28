@@ -13,19 +13,21 @@ import org.springframework.stereotype.Component;
 public class RegistrationHttpAdapter
     implements IRegistrationQueryRepository, IRegisteredVotersQuery {
   private final RegistrationClient client;
+  private final RemoteCalls remoteCalls;
 
-  public RegistrationHttpAdapter(RegistrationClient client) {
+  public RegistrationHttpAdapter(RegistrationClient client, RemoteCalls remoteCalls) {
     this.client = client;
+    this.remoteCalls = remoteCalls;
   }
 
   @Override
   public Optional<RegisterElectoralData> findByElectionIdAndUserId(Long electionId, Long userId) {
-    return RemoteCalls.find(() -> client.findRegistration(electionId, userId)).map(this::toData);
+    return remoteCalls.find(() -> client.findRegistration(electionId, userId)).map(this::toData);
   }
 
   @Override
   public List<RegisteredVotersData> countRegisteredVoters(Long electionId) {
-    return RemoteCalls.call(() -> client.countRegisteredVoters(electionId)).stream()
+    return remoteCalls.call(() -> client.countRegisteredVoters(electionId)).stream()
         .map(voters -> new RegisteredVotersData(
             voters.departmentCode(), voters.municipalityCode(), voters.registeredVoters()))
         .toList();

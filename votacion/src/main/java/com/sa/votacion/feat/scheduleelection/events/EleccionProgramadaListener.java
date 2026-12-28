@@ -7,12 +7,15 @@ import com.sa.votacion.feat.scheduleelection.application.ScheduleElectionCommand
 import com.sa.votacion.feat.scheduleelection.application.ScheduleElectionUseCase;
 import com.sa.votacion.shared.configs.RabbitConfig;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.stereotype.Component;
 
 /** Adaptador de entrada: convierte el evento en un comando para el caso de uso. */
 @Component
 public class EleccionProgramadaListener {
+  private static final Logger LOGGER = LoggerFactory.getLogger(EleccionProgramadaListener.class);
   private static final int SUPPORTED_VERSION = 1;
 
   private final ScheduleElectionUseCase scheduleElectionUseCase;
@@ -23,6 +26,7 @@ public class EleccionProgramadaListener {
 
   @RabbitListener(queues = RabbitConfig.ELECCION_PROGRAMADA_QUEUE)
   public void handle(EleccionProgramadaEvent event) {
+    LOGGER.info("Event received type={} event={}", event.type(), event.eventId());
     if (event.version() != SUPPORTED_VERSION) {
       throw new IllegalArgumentException("Unsupported event version: " + event.version());
     }

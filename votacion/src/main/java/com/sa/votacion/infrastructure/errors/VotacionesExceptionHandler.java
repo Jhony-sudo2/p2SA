@@ -4,6 +4,7 @@ import com.sa.votacion.application.exception.ServiceUnavailableException;
 import com.sa.votacion.application.exception.VotacionesConflictException;
 import com.sa.votacion.application.exception.VotacionesForbiddenException;
 import com.sa.votacion.application.exception.VotacionesNotFoundException;
+import com.transportes.common_security.exceptions.InvalidUserException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import org.springframework.core.Ordered;
@@ -45,6 +46,13 @@ public class VotacionesExceptionHandler {
   public ResponseEntity<ProblemDetail> unavailable(
       ServiceUnavailableException exception, HttpServletRequest request) {
     return respond(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), request);
+  }
+
+  /** Un token de servicio en un endpoint de usuario: la credencial es válida, pero no tiene permiso. */
+  @ExceptionHandler(InvalidUserException.class)
+  public ResponseEntity<ProblemDetail> notAUser(
+      InvalidUserException exception, HttpServletRequest request) {
+    return respond(HttpStatus.FORBIDDEN, exception.getMessage(), request);
   }
 
   private ResponseEntity<ProblemDetail> respond(

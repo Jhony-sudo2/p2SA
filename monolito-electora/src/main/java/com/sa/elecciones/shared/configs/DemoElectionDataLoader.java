@@ -70,7 +70,7 @@ public class DemoElectionDataLoader {
                 connection, new ByteArrayResource(script.getBytes(StandardCharsets.UTF_8)));
             return null;
           }));
-      LOGGER.info("Demo data: election {} loaded (PUBLICADA, 50 registered voters, 30 ballots)",
+      LOGGER.info("Demo data: election {} loaded (PUBLICADA)",
           ELECTION_CODE);
     } catch (RuntimeException exception) {
       LOGGER.error("Demo data: election {} could not be loaded; nothing was saved: {}",

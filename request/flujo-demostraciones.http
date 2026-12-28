@@ -1,0 +1,277 @@
+# Demostraciones de la arquitectura distribuida.
+#   1 y 2  SAGA compensada y SAGA exitosa
+#   3      evento duplicado ignorado
+#   4      circuito abierto y recuperacion
+#   5      peticiones directas a los servicios: 401 y 403
+#
+# Requiere el perfil demo. Ajusta las credenciales a tu .env.
+# Las secciones 1 y 2 necesitan una eleccion PROGRAMADA: ejecuta antes las secciones 1 a 7 de
+# 00-flujo-completo-demostracion.http. Al volver a ese archivo, el paso 8.1 respondera 409, porque
+# aqui se empadrona al mismo ciudadano (V1). Los totales finales no cambian.
+# Las secciones 3, 4 y 5 usan la eleccion ELEC-CARGA-2027 (id 900001) y se pueden ejecutar solas.
+
+@baseUrl = http://localhost:8080/api
+@electionCode = ELEC-2027
+@demoElectionId = 900001
+@adminCui = 1234567894567
+@adminPassword = admin123456
+@citizenCui = 0010043860905
+@citizenPassword = hola123456
+# Usuario de RabbitMQ: RABBITMQ_USERNAME y RABBITMQ_PASSWORD de tu .env.
+@rabbitUrl = http://localhost:15672/api
+@rabbitUser = CAMBIAR_POR_USUARIO
+@rabbitPassword = CAMBIAR_POR_CONTRASENA
+# Para repetir la seccion 3, cambia los ultimos digitos: un eventId ya procesado se ignora siempre.
+@eventId = 3f0c2a5e-7d41-4b8e-9a63-1c5d2e7f8001
+# Puertos directos, solo para la seccion 5.
+@monolitoUrl = http://localhost:8081/api
+@empadronamientoUrl = http://localhost:8082
+@votacionUrl = http://localhost:8083
+@notificacionUrl = http://localhost:8084
+
+@adminToken = {{adminLogin.response.body.$.token}}
+@citizenToken = {{citizenLogin.response.body.$.token}}
+@electionId = {{catalog.response.body.$.parties.content[0].electionId}}
+@compensatedSagaId = {{compensatedRequest.response.body.$[0].sagaId}}
+@completedSagaId = {{completedRequest.response.body.$[0].sagaId}}
+
+### 0.1 Login del administrador -> 200
+# @name adminLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{adminCui}}",
+  "password": "{{adminPassword}}"
+}
+
+### 0.2 Login del ciudadano -> 200
+# @name citizenLogin
+POST {{baseUrl}}/v1/login
+Content-Type: application/json
+
+{
+  "cui": "{{citizenCui}}",
+  "password": "{{citizenPassword}}"
+}
+
+### 0.3 Obtener el id de la eleccion PROGRAMADA -> 200
+# @name catalog
+GET {{baseUrl}}/v1/elections/{{electionCode}}/catalog
+
+# ==============================================================================
+# 1. SAGA COMPENSADA
+# ==============================================================================
+
+### 1.1 Lugares disponibles antes del fallo: anotar "available" -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/electoral-roll?municipalityCode=0905
+Authorization: Bearer {{adminToken}}
+
+### 1.2 Hacer fallar el siguiente empadronamiento despues de reservar el lugar -> 204
+POST {{baseUrl}}/v1/demo/registration-fault
+Authorization: Bearer {{adminToken}}
+
+### 1.3 El empadronamiento falla con el lugar ya reservado -> 503
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-01"
+}
+
+### 1.4 El ciudadano consulta su solicitud: COMPENSADA, con el motivo -> 200
+# @name compensatedRequest
+GET {{baseUrl}}/v1/elections/{{electionId}}/registration-requests
+Authorization: Bearer {{citizenToken}}
+
+### 1.5 El administrador ve los pasos: RESERVAR_LUGAR y LIBERAR_LUGAR completados -> 200
+GET {{baseUrl}}/v1/registration-sagas/{{compensatedSagaId}}
+Authorization: Bearer {{adminToken}}
+
+### 1.6 El lugar quedo libre: el mismo "available" que en 1.1 -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/electoral-roll?municipalityCode=0905
+Authorization: Bearer {{adminToken}}
+
+### 1.7 El ciudadano no quedo empadronado -> 404
+GET {{baseUrl}}/v1/elections/{{electionId}}/registration
+Authorization: Bearer {{citizenToken}}
+
+### 1.N1 Un ciudadano no puede provocar el fallo -> 403
+POST {{baseUrl}}/v1/demo/registration-fault
+Authorization: Bearer {{citizenToken}}
+
+# ==============================================================================
+# 2. SAGA EXITOSA (el mismo ciudadano vuelve a intentarlo)
+# ==============================================================================
+
+### 2.1 Empadronar: se asigna centro y mesa -> 201
+POST {{baseUrl}}/v1/elections/{{electionId}}/register
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "registrationDate": "2027-03-01"
+}
+
+### 2.2 El ciudadano consulta sus solicitudes: la primera esta COMPLETADA -> 200
+# @name completedRequest
+GET {{baseUrl}}/v1/elections/{{electionId}}/registration-requests
+Authorization: Bearer {{citizenToken}}
+
+### 2.3 El administrador ve los pasos de la SAGA -> 200
+GET {{baseUrl}}/v1/registration-sagas/{{completedSagaId}}
+Authorization: Bearer {{adminToken}}
+
+### 2.4 Hay un lugar disponible menos -> 200
+GET {{baseUrl}}/v1/elections/{{electionId}}/electoral-roll?municipalityCode=0905
+Authorization: Bearer {{adminToken}}
+
+### 2.5 Todas las ejecuciones de la SAGA -> 200
+GET {{baseUrl}}/v1/registration-sagas?electionId={{electionId}}
+Authorization: Bearer {{adminToken}}
+
+### 2.N1 Un ciudadano no consulta las ejecuciones -> 403
+GET {{baseUrl}}/v1/registration-sagas
+Authorization: Bearer {{citizenToken}}
+
+# ==============================================================================
+# 3. EVENTO DUPLICADO IGNORADO
+# El evento se publica en RabbitMQ como lo haria el monolito. Si SMTP esta configurado, se envia
+# un correo real a la cuenta del ciudadano demo 900001.
+# ==============================================================================
+
+### 3.1 Notificaciones antes del evento: anotar "totalElements" -> 200
+GET {{baseUrl}}/v1/notifications
+Authorization: Bearer {{adminToken}}
+
+### 3.2 Publicar el evento -> 200
+POST {{rabbitUrl}}/exchanges/%2F/elecciones.exchange/publish
+Authorization: Basic {{rabbitUser}}:{{rabbitPassword}}
+Content-Type: application/json
+
+{
+  "properties": { "content_type": "application/json" },
+  "routing_key": "revision.resuelta",
+  "payload_encoding": "string",
+  "payload": "{\"eventId\":\"{{eventId}}\",\"type\":\"RevisionResuelta\",\"version\":1,\"occurredAt\":\"2027-01-20T16:05:12Z\",\"recipientUserId\":900001,\"itemType\":\"PARTY\",\"itemId\":9,\"state\":\"OBSERVADO\",\"reason\":\"Prueba de evento duplicado\"}"
+}
+
+### 3.3 "totalElements" aumenta en 1 -> 200
+GET {{baseUrl}}/v1/notifications
+Authorization: Bearer {{adminToken}}
+
+### 3.4 Publicar otra vez el mismo evento, con el mismo eventId -> 200
+POST {{rabbitUrl}}/exchanges/%2F/elecciones.exchange/publish
+Authorization: Basic {{rabbitUser}}:{{rabbitPassword}}
+Content-Type: application/json
+
+{
+  "properties": { "content_type": "application/json" },
+  "routing_key": "revision.resuelta",
+  "payload_encoding": "string",
+  "payload": "{\"eventId\":\"{{eventId}}\",\"type\":\"RevisionResuelta\",\"version\":1,\"occurredAt\":\"2027-01-20T16:05:12Z\",\"recipientUserId\":900001,\"itemType\":\"PARTY\",\"itemId\":9,\"state\":\"OBSERVADO\",\"reason\":\"Prueba de evento duplicado\"}"
+}
+
+### 3.5 "totalElements" no cambia: el duplicado se ignoro -> 200
+GET {{baseUrl}}/v1/notifications
+Authorization: Bearer {{adminToken}}
+
+# En el log queda "Duplicate event ignored":
+#   docker compose logs --no-log-prefix --since 2m notificacion
+
+# ==============================================================================
+# 4. CIRCUITO ABIERTO Y RECUPERACION
+# La participacion consulta el padron en empadronamiento.
+# ==============================================================================
+
+### 4.1 Con empadronamiento en marcha -> 200
+GET {{baseUrl}}/v1/elections/{{demoElectionId}}/participation
+
+# Detener el servicio antes de seguir:
+#   docker compose stop empadronamiento
+
+### 4.2 Primer fallo: tarda unos segundos por los reintentos -> 503
+GET {{baseUrl}}/v1/elections/{{demoElectionId}}/participation
+
+### 4.3 Segundo fallo -> 503
+GET {{baseUrl}}/v1/elections/{{demoElectionId}}/participation
+
+### 4.4 Tercer fallo -> 503
+GET {{baseUrl}}/v1/elections/{{demoElectionId}}/participation
+
+### 4.5 Cuarto fallo -> 503
+GET {{baseUrl}}/v1/elections/{{demoElectionId}}/participation
+
+### 4.6 Circuito abierto: responde de inmediato, sin llamar al servicio -> 503
+GET {{baseUrl}}/v1/elections/{{demoElectionId}}/participation
+
+# Iniciar el servicio y esperar unos 30 segundos:
+#   docker compose start empadronamiento
+
+### 4.7 El circuito se cierra. Si aun responde 503, repetir en 10 segundos -> 200
+GET {{baseUrl}}/v1/elections/{{demoElectionId}}/participation
+
+### 4.8 Segunda llamada correcta: el circuito queda cerrado -> 200
+GET {{baseUrl}}/v1/elections/{{demoElectionId}}/participation
+
+# Los cambios quedan en el log como "Circuit breaker":
+#   docker compose logs --no-log-prefix --since 5m votacion
+
+# ==============================================================================
+# 5. PETICIONES DIRECTAS A LOS SERVICIOS, SIN PASAR POR EL GATEWAY
+# Los servicios no publican su puerto. Para esta seccion, iniciar el sistema con:
+#   docker compose -f compose.yaml -f compose.puertos.yaml up -d
+# ==============================================================================
+
+### 5.1 Monolito sin credencial -> 401
+GET {{monolitoUrl}}/v1/users/profile
+
+### 5.2 Empadronamiento sin credencial -> 401
+GET {{empadronamientoUrl}}/v1/registration-sagas
+
+### 5.3 Votacion sin credencial -> 401
+GET {{votacionUrl}}/v1/elections/{{demoElectionId}}/ballot
+
+### 5.4 Notificacion sin credencial -> 401
+GET {{notificacionUrl}}/v1/notifications
+
+### 5.5 Votacion con un token invalido -> 401
+GET {{votacionUrl}}/v1/elections/{{demoElectionId}}/ballot
+Authorization: Bearer token.invalido.ejemplo
+
+### 5.6 Monolito: un ciudadano no administra centros -> 403
+GET {{monolitoUrl}}/v1/elections/ELEC-CARGA-2027/polling-stations
+Authorization: Bearer {{citizenToken}}
+
+### 5.7 Empadronamiento: un ciudadano no consulta las SAGAs -> 403
+GET {{empadronamientoUrl}}/v1/registration-sagas
+Authorization: Bearer {{citizenToken}}
+
+### 5.8 Votacion: un ciudadano no publica resultados -> 403
+POST {{votacionUrl}}/v1/elections/{{demoElectionId}}/results/final/publication
+Authorization: Bearer {{citizenToken}}
+Content-Type: application/json
+
+{
+  "publicationDate": "2027-03-06T10:00:00-06:00"
+}
+
+### 5.9 Notificacion: un ciudadano no consulta el registro -> 403
+GET {{notificacionUrl}}/v1/notifications
+Authorization: Bearer {{citizenToken}}
+
+### 5.10 Endpoint interno del monolito sin credencial -> 401
+GET {{monolitoUrl}}/internal/v1/users/900001
+
+### 5.11 Endpoint interno del monolito: no acepta ni al administrador -> 403
+GET {{monolitoUrl}}/internal/v1/users/900001
+Authorization: Bearer {{adminToken}}
+
+### 5.12 Endpoint interno de empadronamiento: no acepta ni al administrador -> 403
+GET {{empadronamientoUrl}}/internal/v1/elections/{{demoElectionId}}/registered-voters
+Authorization: Bearer {{adminToken}}
+
+### 5.13 El gateway no expone los endpoints internos -> 404
+GET {{baseUrl}}/internal/v1/users/900001
+Authorization: Bearer {{adminToken}}

@@ -1,20 +1,16 @@
-FROM maven:3.9.9-eclipse-temurin-21 AS build
+FROM maven:3.9-eclipse-temurin-21 AS build
+
+WORKDIR /workspace
+COPY pom.xml ./
+COPY src src
+# El caché conserva las dependencias descargadas entre construcciones.
+RUN --mount=type=cache,id=maven-gateway,target=/root/.m2 mvn -B -DskipTests package
+
+FROM eclipse-temurin:21-jre
 
 WORKDIR /app
-
-COPY pom.xml .
-RUN mvn dependency:go-offline -B
-
-COPY src ./src
-
-RUN mvn clean package -DskipTests
-
-FROM eclipse-temurin:21-jdk
-
-WORKDIR /app
-
-COPY --from=build /app/target/gateway-0.0.1-SNAPSHOT.jar app.jar
-
+RUN useradd --system --uid 10001 --create-home appuser
+COPY --from=build /workspace/target/gateway-0.0.1-SNAPSHOT.jar /app/app.jar
+USER appuser
 EXPOSE 8080
-
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

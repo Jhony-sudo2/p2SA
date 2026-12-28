@@ -9,14 +9,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class UserHttpAdapter implements IUserDirectory {
   private final UserClient client;
+  private final RemoteCalls remoteCalls;
 
-  public UserHttpAdapter(UserClient client) {
+  public UserHttpAdapter(UserClient client, RemoteCalls remoteCalls) {
     this.client = client;
+    this.remoteCalls = remoteCalls;
   }
 
   @Override
   public Optional<UserData> findUserById(Long userId) {
-    return RemoteCalls.find(() -> client.findUser(userId))
+    return remoteCalls.find(() -> client.findUser(userId))
         .map(user -> new UserData(user.id(), user.cui(), user.active()));
   }
 }

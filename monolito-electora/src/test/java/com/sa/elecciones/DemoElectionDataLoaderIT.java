@@ -2,7 +2,6 @@ package com.sa.elecciones;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.sa.elecciones.shared.configs.DemoElectionDataLoader;
@@ -74,24 +73,25 @@ class DemoElectionDataLoaderIT {
     assertAtLeast(6, "SELECT count(*) FROM elections.polling_station");
     assertAtLeast(12, "SELECT count(*) FROM elections.electoral_table");
     assertAtLeast(50, "SELECT count(*) FROM users.users WHERE role = 'USER'");
-    assertEquals(50, count("SELECT count(*) FROM votaciones.electoral_registration"));
-    assertEquals(30, count("SELECT count(*) FROM votaciones.ballot"));
-    assertEquals(30, count("SELECT count(*) FROM votaciones.voter_participation"));
-    assertEquals(0, count("SELECT count(*) FROM elections.electoral_table WHERE capacity < 0"));
+    assertEquals(39 * 30 - 50, count("SELECT sum(capacity) FROM elections.electoral_table"));
+  }
+
+  /** Los datos demo de los otros servicios se refieren a estos id. */
+  @Test
+  void usesTheFixedIdentifiersSharedWithTheOtherServices() {
+    assertEquals(900001, count("SELECT id FROM elections.elections WHERE code = 'ELEC-CARGA-2027'"));
+    assertEquals(900001, count("SELECT id FROM users.users WHERE cui = '0010043860905'"));
+    assertEquals(900051, count("SELECT id FROM users.users WHERE cui = '5193238080511'"));
+    assertEquals(900001, count("SELECT t.id FROM elections.electoral_table t "
+        + "JOIN elections.polling_station s ON s.id = t.polling_station_id WHERE s.municipality_code = '0905'"));
+    assertEquals(900042, count("SELECT id FROM elections.candidacy WHERE municipality_code = '0511'"));
   }
 
   @Test
-  void publishedResultsAndParticipationAreServedByTheApi() throws Exception {
-    long electionId = count("SELECT id FROM elections.elections WHERE code = 'ELEC-CARGA-2027'");
-    mockMvc.perform(api(get(CONTEXT + "/v1/elections/" + electionId + "/results/final")
-            .param("scope", "NACIONAL").param("scopeCode", "NACIONAL")))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.offices[0].totalVotes").value(30))
-        .andExpect(jsonPath("$.offices[0].blankVotes").value(3));
-    mockMvc.perform(api(get(CONTEXT + "/v1/elections/" + electionId + "/participation")))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.metrics[0].registeredVoters").value(50))
-        .andExpect(jsonPath("$.metrics[0].participants").value(30));
+  void leavesTheVotingDataToTheOtherServices() {
+    assertEquals(0, count("SELECT count(*) FROM votaciones.electoral_registration"));
+    assertEquals(0, count("SELECT count(*) FROM votaciones.voter_participation"));
+    assertEquals(0, count("SELECT count(*) FROM votaciones.ballot"));
   }
 
   @Test
@@ -106,7 +106,7 @@ class DemoElectionDataLoaderIT {
   void loadingAgainDoesNotDuplicateTheElection() {
     loader.load();
     assertEquals(1, count("SELECT count(*) FROM elections.elections WHERE code = 'ELEC-CARGA-2027'"));
-    assertEquals(30, count("SELECT count(*) FROM votaciones.ballot"));
+    assertEquals(45, count("SELECT count(*) FROM elections.candidacy"));
   }
 
   private MockHttpServletRequestBuilder api(MockHttpServletRequestBuilder builder) {

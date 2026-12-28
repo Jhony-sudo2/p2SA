@@ -4,6 +4,7 @@ import com.sa.empadronamiento.application.exception.EmpadronamientoNotFoundExcep
 import com.sa.empadronamiento.application.exception.RegistrationInProgressException;
 import com.sa.empadronamiento.application.exception.ServiceUnavailableException;
 import com.sa.empadronamiento.domain.SagaNotActiveException;
+import com.transportes.common_security.exceptions.InvalidUserException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import org.springframework.core.Ordered;
@@ -33,6 +34,13 @@ public class EmpadronamientoExceptionHandler {
   public ResponseEntity<ProblemDetail> unavailable(
       RuntimeException exception, HttpServletRequest request) {
     return respond(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage(), request);
+  }
+
+  /** Un token de servicio en un endpoint de usuario: la credencial es válida, pero no tiene permiso. */
+  @ExceptionHandler(InvalidUserException.class)
+  public ResponseEntity<ProblemDetail> notAUser(
+      InvalidUserException exception, HttpServletRequest request) {
+    return respond(HttpStatus.FORBIDDEN, exception.getMessage(), request);
   }
 
   private ResponseEntity<ProblemDetail> respond(

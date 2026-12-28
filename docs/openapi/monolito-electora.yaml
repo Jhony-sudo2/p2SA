@@ -1,0 +1,2530 @@
+openapi: 3.1.0
+info:
+  title: API del Sistema Electoral
+  description: API para administrar elecciones, partidos, candidaturas y centros de votación.
+  version: v1
+servers:
+- url: http://localhost:8081/api
+  description: Acceso directo al servicio en local
+tags:
+- name: Centros de votación
+  description: Administracion de centros de votacion
+- name: Usuarios
+  description: Consulta de información de usuario
+- name: Partidos
+  description: Seguimiento de solicitudes de partidos políticos
+- name: Catálogo electoral
+  description: Consulta pública y filtrada de partidos y candidaturas
+- name: Elecciones
+  description: Creacion y configuracion de elecciones
+- name: Mesas electorales
+  description: Administracion de mesas electorales
+- name: Candidaturas
+  description: Correccion de candidaturas
+- name: Autenticación
+  description: Inicio de sesión y emisión de tokens de acceso
+- name: Interno
+  description: Solo para otros servicios; exige un token de servicio
+paths:
+  /v1/polling-stations/{stationId}:
+    put:
+      tags:
+      - Centros de votación
+      summary: Actualizar un centro de votacion
+      description: Actualiza los datos del centro mientras la eleccion esta en configuracion. El cuerpo incluye
+        evaluationDate para registrar la fecha de actualizacion.
+      operationId: update
+      parameters:
+      - name: stationId
+        in: path
+        description: ID del centro
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 8
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManagePollingStationsRequest'
+        required: true
+      responses:
+        '200':
+          description: Centro actualizado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManagePollingStationsResponse'
+        '400':
+          description: Datos del centro invalidos
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManagePollingStationsResponse'
+        '401':
+          description: Token ausente o invalido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManagePollingStationsResponse'
+        '403':
+          description: Se requiere el rol administrador
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManagePollingStationsResponse'
+        '404':
+          description: Centro, eleccion o municipio no encontrado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManagePollingStationsResponse'
+        '409':
+          description: Codigo duplicado o el centro es necesario para candidaturas activas
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManagePollingStationsResponse'
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - Centros de votación
+      summary: Eliminar un centro de votación
+      description: El centro solo puede eliminarse si no tiene mesas y no es el último centro requerido para candidaturas
+        municipales.
+      operationId: delete
+      parameters:
+      - name: stationId
+        in: path
+        description: ID del centro
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 8
+      responses:
+        '204':
+          description: Centro eliminado
+        '401':
+          description: Token ausente o inválido
+        '403':
+          description: Se requiere el rol administrador
+        '404':
+          description: Centro o elección no encontrado
+        '409':
+          description: El centro tiene mesas o es necesario para candidaturas activas
+      security:
+      - bearerAuth: []
+  /v1/parties/{partyId}:
+    put:
+      tags:
+      - Partidos
+      summary: Corregir una solicitud de partido observada
+      description: Permite al representante reemplazar los datos y archivos de una solicitud observada. evaluationDate
+        se envia en el formulario multipart y se valida contra el plazo de inscripcion.
+      operationId: handle
+      parameters:
+      - name: partyId
+        in: path
+        description: ID del partido
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 12
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CorrectPartyRequest'
+      responses:
+        '200':
+          description: Solicitud corregida y reenviada a revisión
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CorrectPartyResponse'
+        '400':
+          description: Campos, logo o documento inválidos
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CorrectPartyResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CorrectPartyResponse'
+        '403':
+          description: La solicitud pertenece a otro representante o el usuario no es ciudadano
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CorrectPartyResponse'
+        '404':
+          description: Partido no encontrado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CorrectPartyResponse'
+        '409':
+          description: La solicitud no está observada o hay datos duplicados
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CorrectPartyResponse'
+        '503':
+          description: El almacenamiento local de archivos no está disponible
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CorrectPartyResponse'
+      security:
+      - bearerAuth: []
+  /v1/electoral-tables/{tableId}:
+    put:
+      tags:
+      - Mesas electorales
+      summary: Actualizar una mesa electoral
+      description: El cuerpo incluye evaluationDate para registrar la fecha de actualizacion.
+      operationId: update_1
+      parameters:
+      - name: tableId
+        in: path
+        description: ID de la mesa
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 21
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManageElectoralTablesRequest'
+        required: true
+      responses:
+        '200':
+          description: Mesa actualizada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManageElectoralTablesResponse'
+        '400':
+          description: Codigo o capacidad invalidos
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManageElectoralTablesResponse'
+        '401':
+          description: Token ausente o invalido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManageElectoralTablesResponse'
+        '403':
+          description: Se requiere el rol administrador
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManageElectoralTablesResponse'
+        '404':
+          description: Mesa o centro no encontrado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManageElectoralTablesResponse'
+        '409':
+          description: Codigo duplicado o eleccion no editable
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManageElectoralTablesResponse'
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - Mesas electorales
+      summary: Eliminar una mesa electoral
+      operationId: delete_1
+      parameters:
+      - name: tableId
+        in: path
+        description: ID de la mesa
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 21
+      responses:
+        '204':
+          description: Mesa eliminada
+        '401':
+          description: Token ausente o inválido
+        '403':
+          description: Se requiere el rol administrador
+        '404':
+          description: Mesa no encontrada
+        '409':
+          description: La elección no permite cambios
+      security:
+      - bearerAuth: []
+  /v1/elections/{code}/calendar:
+    put:
+      tags:
+      - Elecciones
+      summary: Actualizar el calendario electoral
+      description: Actualiza las fechas mientras la eleccion sigue en CONFIGURACION. evaluationDate, enviado en
+        el cuerpo, se usa para validar el calendario y registrar la actualizacion.
+      operationId: handle_1
+      parameters:
+      - name: code
+        in: path
+        description: Código de la elección
+        required: true
+        schema:
+          type: string
+        example: ELEC-2027
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateElectionCalendarRequest'
+        required: true
+      responses:
+        '200':
+          description: Calendario actualizado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/UpdateElectionCalendarResponse'
+        '400':
+          description: Calendario inconsistente
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/UpdateElectionCalendarResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/UpdateElectionCalendarResponse'
+        '403':
+          description: Se requiere el rol administrador
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/UpdateElectionCalendarResponse'
+        '404':
+          description: Elección no encontrada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/UpdateElectionCalendarResponse'
+        '409':
+          description: La elección ya no permite cambios al calendario
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/UpdateElectionCalendarResponse'
+      security:
+      - bearerAuth: []
+  /v1/candidacies/{candidacyId}:
+    put:
+      tags:
+      - Candidaturas
+      summary: Corregir una candidatura observada
+      description: Permite al representante corregir datos y volver a cargar los documentos de una candidatura observada.
+        evaluationDate se envia en el formulario multipart y se valida contra el plazo de inscripcion.
+      operationId: handle_2
+      parameters:
+      - name: candidacyId
+        in: path
+        description: ID de la candidatura
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 24
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CorrectCandidacyRequest'
+      responses:
+        '200':
+          description: Candidatura corregida y reenviada a revisión
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CorrectCandidacyResponse'
+        '400':
+          description: CUI, cargo, municipio o archivos inválidos
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CorrectCandidacyResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CorrectCandidacyResponse'
+        '403':
+          description: La candidatura pertenece a otro representante o el usuario no es ciudadano
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CorrectCandidacyResponse'
+        '404':
+          description: Candidatura no encontrada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CorrectCandidacyResponse'
+        '409':
+          description: La candidatura no está observada o hay conflicto de elegibilidad
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CorrectCandidacyResponse'
+        '503':
+          description: El almacenamiento local de archivos no está disponible
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CorrectCandidacyResponse'
+      security:
+      - bearerAuth: []
+  /internal/v1/seat-reservations/{sagaId}:
+    put:
+      tags:
+      - Interno
+      summary: Reservar un lugar en una mesa del municipio
+      description: Repetirla con la misma SAGA devuelve la misma mesa sin descontar otro lugar
+      operationId: reserve
+      parameters:
+      - name: sagaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReserveSeatRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ReserveSeatResponse'
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - Interno
+      summary: Liberar el lugar reservado por una SAGA
+      description: Repetirla no devuelve otro lugar; si no había reserva, impide una posterior
+      operationId: release
+      parameters:
+      - name: sagaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: No Content
+      security:
+      - bearerAuth: []
+  /v1/users:
+    post:
+      tags:
+      - Usuarios
+      summary: Registrar un usuario
+      description: Valida el CUI con RENAP y crea la cuenta con la contraseña protegida.
+      operationId: registerUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRegisterRequest'
+        required: true
+      responses:
+        '201':
+          description: Usuario registrado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/UserRegisterResponse'
+        '400':
+          description: Solicitud inválida o ciudadano no encontrado en RENAP
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/UserRegisterResponse'
+        '403':
+          description: El CUI está deshabilitado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/UserRegisterResponse'
+        '409':
+          description: El CUI o el correo ya están registrados
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/UserRegisterResponse'
+  /v1/polling-stations/{stationId}/tables:
+    get:
+      tags:
+      - Mesas electorales
+      summary: Listar mesas de un centro
+      operationId: list
+      parameters:
+      - name: stationId
+        in: path
+        description: ID del centro de votación
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 8
+      responses:
+        '200':
+          description: Mesas consultadas
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ManageElectoralTablesResponse'
+        '401':
+          description: Token ausente o invalido
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ManageElectoralTablesResponse'
+        '403':
+          description: Se requiere el rol administrador
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ManageElectoralTablesResponse'
+        '404':
+          description: Centro no encontrado
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ManageElectoralTablesResponse'
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Mesas electorales
+      summary: Crear una mesa electoral
+      description: El cuerpo incluye evaluationDate para registrar la fecha de creacion. La mesa requiere capacidad
+        positiva y una eleccion en configuracion.
+      operationId: create
+      parameters:
+      - name: stationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManageElectoralTablesRequest'
+        required: true
+      responses:
+        '201':
+          description: Mesa creada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManageElectoralTablesResponse'
+        '400':
+          description: Codigo o capacidad invalidos
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManageElectoralTablesResponse'
+        '401':
+          description: Token ausente o invalido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManageElectoralTablesResponse'
+        '403':
+          description: Se requiere el rol administrador
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManageElectoralTablesResponse'
+        '404':
+          description: Centro no encontrado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManageElectoralTablesResponse'
+        '409':
+          description: Codigo duplicado o eleccion no editable
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManageElectoralTablesResponse'
+      security:
+      - bearerAuth: []
+  /v1/parties/{partyId}/review:
+    post:
+      tags:
+      - Partidos
+      summary: Revisar un partido
+      description: Aprueba, observa o rechaza la solicitud. En la misma solicitud se envia evaluationDate como parametro;
+        para observar o rechazar se requiere indicar el motivo.
+      operationId: handle_3
+      parameters:
+      - name: partyId
+        in: path
+        description: ID del partido
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 12
+      - name: decision
+        in: query
+        description: Decisión de revisión
+        required: true
+        schema:
+          type: string
+          enum:
+          - APROBAR
+          - OBSERVAR
+          - RECHAZAR
+        example: APROBAR
+      - name: reason
+        in: query
+        description: Motivo obligatorio para OBSERVAR o RECHAZAR
+        required: false
+        schema:
+          type: string
+        example: Falta documentación
+      - name: evaluationDate
+        in: query
+        description: Fecha y hora simulada de la revisión
+        required: true
+        schema:
+          type: string
+          format: date-time
+        example: '2027-01-10T12:00:00-06:00'
+      responses:
+        '200':
+          description: Revisión registrada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ReviewPartyResponse'
+        '400':
+          description: Decisión o motivo inválidos
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ReviewPartyResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ReviewPartyResponse'
+        '403':
+          description: Se requiere el rol revisor o administrador
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ReviewPartyResponse'
+        '404':
+          description: Partido no encontrado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ReviewPartyResponse'
+        '409':
+          description: El partido ya fue procesado o la elección no está en configuración
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ReviewPartyResponse'
+      security:
+      - bearerAuth: []
+  /v1/login:
+    post:
+      tags:
+      - Autenticación
+      summary: Iniciar sesión
+      description: Autentica al usuario con su CUI y contraseña y devuelve un token JWT.
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '200':
+          description: Inicio de sesión exitoso
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: CUI o contraseña inválidos o faltantes
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Credenciales incorrectas
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+  /v1/elections:
+    post:
+      tags:
+      - Elecciones
+      summary: Crear una elección
+      description: Crea una eleccion en estado CONFIGURACION con su calendario inicial. evaluationDate es la fecha
+        simulada usada para validar el calendario y registrar la creacion.
+      operationId: handle_4
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateElectionRequest'
+        required: true
+      responses:
+        '201':
+          description: Elección creada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CreateElectionResponse'
+        '400':
+          description: Solicitud inválida o calendario inconsistente
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CreateElectionResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CreateElectionResponse'
+        '403':
+          description: Se requiere el rol administrador
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CreateElectionResponse'
+        '409':
+          description: El código o el estado de elecciones existentes entra en conflicto
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CreateElectionResponse'
+      security:
+      - bearerAuth: []
+  /v1/elections/{electionCode}/polling-stations:
+    get:
+      tags:
+      - Centros de votación
+      summary: Listar centros de votacion de una eleccion
+      operationId: list_1
+      parameters:
+      - name: electionCode
+        in: path
+        description: Código de la elección
+        required: true
+        schema:
+          type: string
+        example: ELEC-2027
+      responses:
+        '200':
+          description: Centros consultados
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ManagePollingStationsResponse'
+        '401':
+          description: Token ausente o invalido
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ManagePollingStationsResponse'
+        '403':
+          description: Se requiere el rol administrador
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ManagePollingStationsResponse'
+        '404':
+          description: Eleccion no encontrada
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ManagePollingStationsResponse'
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - Centros de votación
+      summary: Crear un centro de votacion
+      description: El cuerpo incluye evaluationDate, usada como fecha de registro. Tambien valida que el municipio
+        pertenezca al departamento y que la eleccion este en configuracion.
+      operationId: create_1
+      parameters:
+      - name: electionCode
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManagePollingStationsRequest'
+        required: true
+      responses:
+        '201':
+          description: Centro creado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManagePollingStationsResponse'
+        '400':
+          description: Datos del centro invalidos
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManagePollingStationsResponse'
+        '401':
+          description: Token ausente o invalido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManagePollingStationsResponse'
+        '403':
+          description: Se requiere el rol administrador
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManagePollingStationsResponse'
+        '404':
+          description: Eleccion o municipio no encontrado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManagePollingStationsResponse'
+        '409':
+          description: Codigo duplicado, municipio incorrecto o eleccion no editable
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ManagePollingStationsResponse'
+      security:
+      - bearerAuth: []
+  /v1/elections/{electionCode}/parties:
+    post:
+      tags:
+      - Partidos
+      summary: Registrar un partido
+      description: Registra un partido antes del cierre de inscripcion, usando evaluationDate del formulario multipart;
+        logo y documentacion tambien se envian como archivos multipart.
+      operationId: handle_5
+      parameters:
+      - name: electionCode
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterPartyRequest'
+      responses:
+        '201':
+          description: Partido registrado y enviado a revisión
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterPartyResponse'
+        '400':
+          description: Campos, logo o documento inválidos
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterPartyResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterPartyResponse'
+        '403':
+          description: Solo un ciudadano puede actuar como representante
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterPartyResponse'
+        '404':
+          description: Elección no encontrada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterPartyResponse'
+        '409':
+          description: Registro cerrado o datos duplicados
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterPartyResponse'
+        '503':
+          description: El almacenamiento local de archivos no está disponible
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterPartyResponse'
+      security:
+      - bearerAuth: []
+  /v1/elections/{electionCode}/parties/{partyId}/candidacies:
+    post:
+      tags:
+      - Candidaturas
+      summary: Registrar una candidatura
+      description: Registra una candidatura presidencial o municipal antes del cierre de inscripcion, tomando evaluationDate
+        del formulario multipart junto con la fotografia y el documento legal.
+      operationId: handle_6
+      parameters:
+      - name: electionCode
+        in: path
+        description: Código de la elección
+        required: true
+        schema:
+          type: string
+        example: ELEC-2027
+      - name: partyId
+        in: path
+        description: ID del partido postulante
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 12
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RegisterCandidacyRequest'
+      responses:
+        '201':
+          description: Candidatura registrada y enviada a revisión
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterCandidacyResponse'
+        '400':
+          description: CUI, cargo, municipio o archivos inválidos
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterCandidacyResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterCandidacyResponse'
+        '403':
+          description: Solo un ciudadano puede actuar como representante
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterCandidacyResponse'
+        '404':
+          description: Elección o partido no encontrado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterCandidacyResponse'
+        '409':
+          description: Registro cerrado, candidato no elegible o candidatura duplicada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterCandidacyResponse'
+        '503':
+          description: El almacenamiento local de archivos no está disponible
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/RegisterCandidacyResponse'
+      security:
+      - bearerAuth: []
+  /v1/candidacies/{candidacyId}/review:
+    post:
+      tags:
+      - Candidaturas
+      summary: Revisar una candidatura
+      description: Aprueba, observa o rechaza la candidatura. En la misma solicitud se envia evaluationDate como
+        parametro; para observar o rechazar se requiere motivo.
+      operationId: handle_7
+      parameters:
+      - name: candidacyId
+        in: path
+        description: ID de la candidatura
+        required: true
+        schema:
+          type: integer
+          format: int64
+        example: 24
+      - name: decision
+        in: query
+        description: Decisión de revisión
+        required: true
+        schema:
+          type: string
+          enum:
+          - APROBAR
+          - OBSERVAR
+          - RECHAZAR
+        example: APROBAR
+      - name: reason
+        in: query
+        description: Motivo obligatorio para OBSERVAR o RECHAZAR
+        required: false
+        schema:
+          type: string
+        example: El CUI no coincide
+      - name: evaluationDate
+        in: query
+        description: Fecha y hora simulada de la revisión
+        required: true
+        schema:
+          type: string
+          format: date-time
+        example: '2027-02-10T12:00:00-06:00'
+      responses:
+        '200':
+          description: Revisión registrada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ReviewCandidacyResponse'
+        '400':
+          description: Decisión o motivo inválidos
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ReviewCandidacyResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ReviewCandidacyResponse'
+        '403':
+          description: Se requiere el rol revisor o administrador
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ReviewCandidacyResponse'
+        '404':
+          description: Candidatura no encontrada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ReviewCandidacyResponse'
+        '409':
+          description: La candidatura ya fue procesada o la elección no está en configuración
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ReviewCandidacyResponse'
+      security:
+      - bearerAuth: []
+  /v1/elections/{code}/state:
+    patch:
+      tags:
+      - Elecciones
+      summary: Avanzar el estado de una elección
+      description: 'El cuerpo debe incluir evaluationDate, la fecha simulada para validar la transicion y registrar
+        el cambio. El paso a PUBLICADA no se hace aqui: ocurre cuando el servicio de votacion publica los resultados
+        definitivos.'
+      operationId: handle_8
+      parameters:
+      - name: code
+        in: path
+        description: Código de la elección
+        required: true
+        schema:
+          type: string
+        example: ELEC-2027
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeElectionStateRequest'
+        required: true
+      responses:
+        '200':
+          description: Estado actualizado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ChangeElectionStateResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ChangeElectionStateResponse'
+        '403':
+          description: Se requiere el rol administrador
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ChangeElectionStateResponse'
+        '404':
+          description: Elección no encontrada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ChangeElectionStateResponse'
+        '409':
+          description: No se cumplen las condiciones para avanzar el estado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ChangeElectionStateResponse'
+      security:
+      - bearerAuth: []
+  /v1/users/profile:
+    get:
+      tags:
+      - Usuarios
+      summary: Consultar el perfil propio
+      description: El identificador del usuario se obtiene del token Bearer.
+      operationId: getProfile
+      responses:
+        '200':
+          description: Perfil consultado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/GetProfileResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/GetProfileResponse'
+      security:
+      - bearerAuth: []
+  /v1/parties/mine:
+    get:
+      tags:
+      - Partidos
+      summary: Consultar mis partidos
+      description: Devuelve los partidos registrados por el representante junto con el historial de revisión.
+      operationId: handle_9
+      responses:
+        '200':
+          description: Solicitudes consultadas
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TrackPartyResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TrackPartyResponse'
+      security:
+      - bearerAuth: []
+  /v1/files:
+    get:
+      tags:
+      - download-file-endpoint
+      summary: Descargar documento privado de un trámite
+      description: El representante accede a sus propios documentos; revisores y administradores pueden acceder
+        a todos.
+      operationId: downloadPrivate
+      parameters:
+      - name: fileId
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Documento autorizado descargado
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+        '403':
+          description: El usuario no tiene acceso al documento
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+        '404':
+          description: Documento no encontrado
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+      security:
+      - bearerAuth: []
+  /v1/elections/{code}/catalog:
+    get:
+      tags:
+      - Catálogo electoral
+      summary: Consultar el catálogo electoral
+      description: Público. Devuelve partidos y candidaturas paginados. Sin token muestra los registros aprobados;
+        con Bearer JWT opcional se aplican permisos de propietario o revisor.
+      operationId: handle_10
+      parameters:
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: state
+        in: query
+        description: Estado de las solicitudes
+        required: false
+        schema:
+          type: string
+        example: APROBADO
+      - name: office
+        in: query
+        description: Cargo público
+        required: false
+        schema:
+          type: string
+        example: ALCALDIA
+      - name: municipalityCode
+        in: query
+        description: Código de municipio
+        required: false
+        schema:
+          type: string
+        example: '0101'
+      - name: page
+        in: query
+        description: Número de página empezando desde cero
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+        example: 0
+      - name: size
+        in: query
+        description: Elementos por página; máximo 100
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 20
+        example: 20
+      responses:
+        '200':
+          description: Catálogo consultado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultElectionCatalogResponse'
+        '400':
+          description: Filtro, estado, cargo o paginación inválidos
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultElectionCatalogResponse'
+        '401':
+          description: El token opcional enviado es inválido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultElectionCatalogResponse'
+        '404':
+          description: Elección no encontrada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultElectionCatalogResponse'
+      security:
+      - bearerAuth: []
+      - {}
+  /v1/candidacies/mine:
+    get:
+      tags:
+      - Candidaturas
+      summary: Consultar mis candidaturas
+      description: Devuelve las candidaturas registradas por el representante y su historial de revisión.
+      operationId: handle_11
+      responses:
+        '200':
+          description: Solicitudes consultadas
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TrackCandidacyResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TrackCandidacyResponse'
+      security:
+      - bearerAuth: []
+  /internal/v1/users/{userId}:
+    get:
+      tags:
+      - Interno
+      summary: Consultar una cuenta
+      operationId: handle_12
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultUserResponse'
+      security:
+      - bearerAuth: []
+  /internal/v1/users/{userId}/email:
+    get:
+      tags:
+      - Interno
+      summary: Consultar el correo de una cuenta, para enviarle notificaciones
+      operationId: email
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultUserEmailResponse'
+      security:
+      - bearerAuth: []
+  /internal/v1/tables/{tableId}:
+    get:
+      tags:
+      - Interno
+      summary: Consultar una mesa
+      operationId: table
+      parameters:
+      - name: tableId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ElectoralTableResponse'
+      security:
+      - bearerAuth: []
+  /internal/v1/polling-stations/{stationId}:
+    get:
+      tags:
+      - Interno
+      summary: Consultar un centro
+      operationId: station
+      parameters:
+      - name: stationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PollingStationResponse'
+      security:
+      - bearerAuth: []
+  /internal/v1/elections/{electionId}/tables:
+    get:
+      tags:
+      - Interno
+      summary: Listar las mesas de una elección
+      operationId: tables
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ElectoralTableResponse'
+      security:
+      - bearerAuth: []
+  /internal/v1/elections/{electionId}/tables/available:
+    get:
+      tags:
+      - Interno
+      summary: Listar las mesas con cupo de un municipio
+      operationId: availableTables
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: municipalityCode
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ElectoralTableResponse'
+      security:
+      - bearerAuth: []
+  /internal/v1/elections/{electionId}/polling-stations:
+    get:
+      tags:
+      - Interno
+      summary: Listar los centros de una elección
+      operationId: stations
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PollingStationResponse'
+      security:
+      - bearerAuth: []
+  /files:
+    get:
+      tags:
+      - download-file-endpoint
+      summary: Descargar archivo público aprobado
+      operationId: downloadPublic
+      parameters:
+      - name: fileId
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Archivo público descargado
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+        '404':
+          description: Archivo público no encontrado
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: byte
+components:
+  schemas:
+    ManagePollingStationsRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          description: Código único del centro en la elección
+          example: CENTRO-001
+          maxLength: 30
+          minLength: 0
+        name:
+          type: string
+          description: Nombre del centro de votación
+          example: Escuela Central
+          maxLength: 150
+          minLength: 0
+        address:
+          type: string
+          description: Dirección física del centro
+          example: Avenida Central 1-20
+          maxLength: 255
+          minLength: 0
+        departmentCode:
+          type: string
+          description: Código del departamento
+          example: '01'
+          maxLength: 10
+          minLength: 0
+        municipalityCode:
+          type: string
+          description: Código del municipio
+          example: '0101'
+          maxLength: 10
+          minLength: 0
+        evaluationDate:
+          type: string
+          format: date-time
+          description: Fecha y hora simulada de la operación
+          example: '2027-01-10T12:00:00-06:00'
+      required:
+      - address
+      - code
+      - departmentCode
+      - evaluationDate
+      - municipalityCode
+      - name
+    ManagePollingStationsResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        electionId:
+          type: integer
+          format: int64
+        electionCode:
+          type: string
+        code:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+        departmentCode:
+          type: string
+        municipalityCode:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CorrectPartyRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Nombre oficial corregido del partido
+          example: Partido Democrático
+          maxLength: 100
+          minLength: 0
+        acronym:
+          type: string
+          description: Siglas corregidas del partido
+          example: PD
+          maxLength: 10
+          minLength: 0
+        phone:
+          type: string
+          description: Teléfono del representante; exactamente 8 dígitos
+          example: '55551234'
+          minLength: 1
+          pattern: \d{8}
+        logo:
+          type: string
+          format: binary
+          description: Logotipo nuevo del partido (imagen multipart)
+        documentation:
+          type: string
+          format: binary
+          description: Documentación legal nueva en PDF (multipart)
+        evaluationDate:
+          type: string
+          format: date-time
+          description: Fecha y hora simulada para evaluar el plazo de corrección
+          example: '2027-01-10T12:00:00-06:00'
+      required:
+      - acronym
+      - documentation
+      - evaluationDate
+      - logo
+      - name
+      - phone
+    CorrectPartyResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        electionId:
+          type: integer
+          format: int64
+        electionCode:
+          type: string
+        code:
+          type: string
+        createdByUserId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        acronym:
+          type: string
+        logoFileId:
+          type: string
+        documentationFileId:
+          type: string
+        phone:
+          type: string
+        state:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ManageElectoralTablesRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          description: Código de la mesa dentro del centro
+          example: MESA-01
+          maxLength: 30
+          minLength: 0
+        capacity:
+          type: integer
+          format: int32
+          description: Capacidad de votantes; debe ser mayor que cero
+          example: 400
+          minimum: 1
+        evaluationDate:
+          type: string
+          format: date-time
+          description: Fecha y hora simulada de la operación
+          example: '2027-01-10T12:00:00-06:00'
+      required:
+      - capacity
+      - code
+      - evaluationDate
+    ManageElectoralTablesResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        pollingStationId:
+          type: integer
+          format: int64
+        stationCode:
+          type: string
+        code:
+          type: string
+        capacity:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    UpdateElectionCalendarRequest:
+      type: object
+      properties:
+        partyRegistrationDeadline:
+          type: string
+          format: date-time
+          description: Fecha límite de inscripción de partidos
+          example: '2027-01-15T23:59:00-06:00'
+        candidacyRegistrationDeadline:
+          type: string
+          format: date-time
+          description: Fecha límite de inscripción de candidaturas
+          example: '2027-02-15T23:59:00-06:00'
+        voterRegistrationDeadline:
+          type: string
+          format: date-time
+          description: Fecha límite del padrón electoral
+          example: '2027-03-15T23:59:00-06:00'
+        startDate:
+          type: string
+          format: date-time
+          description: Inicio de la elección
+          example: '2027-06-01T06:00:00-06:00'
+        endDate:
+          type: string
+          format: date-time
+          description: Fin de la elección
+          example: '2027-06-01T18:00:00-06:00'
+        evaluationDate:
+          type: string
+          format: date-time
+          description: Fecha y hora simulada para validar el calendario
+          example: '2026-12-01T12:00:00-06:00'
+      required:
+      - candidacyRegistrationDeadline
+      - endDate
+      - evaluationDate
+      - partyRegistrationDeadline
+      - startDate
+      - voterRegistrationDeadline
+    UpdateElectionCalendarResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        name:
+          type: string
+        partyRegistrationDeadline:
+          type: string
+          format: date-time
+        candidacyRegistrationDeadline:
+          type: string
+          format: date-time
+        voterRegistrationDeadline:
+          type: string
+          format: date-time
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        state:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CorrectCandidacyRequest:
+      type: object
+      properties:
+        candidateCui:
+          type: string
+          description: CUI de 13 dígitos del candidato
+          example: '1234567890101'
+          minLength: 1
+          pattern: \d{13}
+        publicOffice:
+          type: string
+          description: Cargo por el que participa
+          enum:
+          - PRESIDENCIA
+          - ALCALDIA
+          example: ALCALDIA
+        municipalityCode:
+          type: string
+          description: Código de municipio requerido para ALCALDIA
+          example: '0101'
+        photo:
+          type: string
+          format: binary
+          description: Fotografía del candidato (imagen multipart)
+        legalDocument:
+          type: string
+          format: binary
+          description: Documento legal en PDF (multipart)
+        evaluationDate:
+          type: string
+          format: date-time
+          description: Fecha y hora simulada para evaluar el plazo de corrección
+          example: '2027-02-10T12:00:00-06:00'
+      required:
+      - candidateCui
+      - evaluationDate
+      - legalDocument
+      - photo
+      - publicOffice
+    CorrectCandidacyResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        electionId:
+          type: integer
+          format: int64
+        electionCode:
+          type: string
+        politicalPartyId:
+          type: integer
+          format: int64
+        partyCode:
+          type: string
+        createdByUserId:
+          type: integer
+          format: int64
+        candidateCui:
+          type: string
+        publicOffice:
+          type: string
+        municipalityCode:
+          type: string
+        photoFileId:
+          type: string
+        legalDocumentFileId:
+          type: string
+        state:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ReserveSeatRequest:
+      type: object
+      properties:
+        electionId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        municipalityCode:
+          type: string
+          maxLength: 10
+          minLength: 0
+      required:
+      - electionId
+      - municipalityCode
+    ReserveSeatResponse:
+      type: object
+      properties:
+        sagaId:
+          type: string
+          format: uuid
+        electoralTableId:
+          type: integer
+          format: int64
+        tableCode:
+          type: string
+        pollingStationId:
+          type: integer
+          format: int64
+        stationCode:
+          type: string
+    UserRegisterRequest:
+      type: object
+      properties:
+        cui:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+      required:
+      - cui
+      - email
+      - password
+    UserRegisterResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        cui:
+          type: string
+        email:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+    ReviewPartyResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        electionId:
+          type: integer
+          format: int64
+        electionCode:
+          type: string
+        code:
+          type: string
+        createdByUserId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        acronym:
+          type: string
+        logoFileId:
+          type: string
+        documentationFileId:
+          type: string
+        phone:
+          type: string
+        state:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    LoginRequest:
+      type: object
+      properties:
+        cui:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          maxLength: 2147483647
+          minLength: 8
+      required:
+      - cui
+      - password
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+        cui:
+          type: string
+        email:
+          type: string
+        name:
+          type: string
+        lastName:
+          type: string
+    CreateElectionRequest:
+      type: object
+      properties:
+        code:
+          type: string
+          description: Código único de la elección
+          example: ELEC-2027
+          maxLength: 50
+          minLength: 0
+        name:
+          type: string
+          description: Nombre de la elección
+          example: Elecciones generales 2027
+          maxLength: 150
+          minLength: 0
+        partyRegistrationDeadline:
+          type: string
+          format: date-time
+          description: Fecha límite de inscripción de partidos
+          example: '2027-01-15T23:59:00-06:00'
+        candidacyRegistrationDeadline:
+          type: string
+          format: date-time
+          description: Fecha límite de inscripción de candidaturas
+          example: '2027-02-15T23:59:00-06:00'
+        voterRegistrationDeadline:
+          type: string
+          format: date-time
+          description: Fecha límite del padrón electoral
+          example: '2027-03-15T23:59:00-06:00'
+        startDate:
+          type: string
+          format: date-time
+          description: Inicio de la elección
+          example: '2027-06-01T06:00:00-06:00'
+        endDate:
+          type: string
+          format: date-time
+          description: Fin de la elección
+          example: '2027-06-01T18:00:00-06:00'
+        evaluationDate:
+          type: string
+          format: date-time
+          description: Fecha y hora simulada para validar el calendario
+          example: '2026-12-01T12:00:00-06:00'
+      required:
+      - candidacyRegistrationDeadline
+      - code
+      - endDate
+      - evaluationDate
+      - name
+      - partyRegistrationDeadline
+      - startDate
+      - voterRegistrationDeadline
+    CreateElectionResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        name:
+          type: string
+        partyRegistrationDeadline:
+          type: string
+          format: date-time
+        candidacyRegistrationDeadline:
+          type: string
+          format: date-time
+        voterRegistrationDeadline:
+          type: string
+          format: date-time
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        state:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    RegisterPartyRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Nombre oficial del partido
+          example: Partido Democrático
+          maxLength: 100
+          minLength: 0
+        acronym:
+          type: string
+          description: Siglas del partido
+          example: PD
+          maxLength: 10
+          minLength: 0
+        phone:
+          type: string
+          description: Teléfono del representante; exactamente 8 dígitos
+          example: '55551234'
+          minLength: 1
+          pattern: \d{8}
+        logo:
+          type: string
+          format: binary
+          description: Logotipo del partido (imagen multipart)
+        documentation:
+          type: string
+          format: binary
+          description: Documentación legal en PDF (multipart)
+        evaluationDate:
+          type: string
+          format: date-time
+          description: Fecha y hora simulada para evaluar el plazo de inscripción
+          example: '2027-01-10T12:00:00-06:00'
+      required:
+      - acronym
+      - documentation
+      - evaluationDate
+      - logo
+      - name
+      - phone
+    RegisterPartyResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        electionId:
+          type: integer
+          format: int64
+        electionCode:
+          type: string
+        code:
+          type: string
+        createdByUserId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        acronym:
+          type: string
+        logoFileId:
+          type: string
+        documentationFileId:
+          type: string
+        phone:
+          type: string
+        state:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    RegisterCandidacyRequest:
+      type: object
+      properties:
+        candidateCui:
+          type: string
+          description: CUI de 13 dígitos del candidato
+          example: '1234567890101'
+          minLength: 1
+          pattern: \d{13}
+        publicOffice:
+          type: string
+          description: Cargo por el que participa
+          enum:
+          - PRESIDENCIA
+          - ALCALDIA
+          example: ALCALDIA
+        municipalityCode:
+          type: string
+          description: Código de municipio requerido para ALCALDIA
+          example: '0101'
+        photo:
+          type: string
+          format: binary
+          description: Fotografía del candidato (imagen multipart)
+        legalDocument:
+          type: string
+          format: binary
+          description: Documento legal en PDF (multipart)
+        evaluationDate:
+          type: string
+          format: date-time
+          description: Fecha y hora simulada para evaluar el plazo de inscripción
+          example: '2027-02-10T12:00:00-06:00'
+      required:
+      - candidateCui
+      - evaluationDate
+      - legalDocument
+      - photo
+      - publicOffice
+    RegisterCandidacyResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        electionId:
+          type: integer
+          format: int64
+        electionCode:
+          type: string
+        politicalPartyId:
+          type: integer
+          format: int64
+        partyCode:
+          type: string
+        createdByUserId:
+          type: integer
+          format: int64
+        candidateCui:
+          type: string
+        publicOffice:
+          type: string
+        municipalityCode:
+          type: string
+        photoFileId:
+          type: string
+        legalDocumentFileId:
+          type: string
+        state:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ReviewCandidacyResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        electionId:
+          type: integer
+          format: int64
+        electionCode:
+          type: string
+        politicalPartyId:
+          type: integer
+          format: int64
+        partyCode:
+          type: string
+        createdByUserId:
+          type: integer
+          format: int64
+        candidateCui:
+          type: string
+        publicOffice:
+          type: string
+        municipalityCode:
+          type: string
+        photoFileId:
+          type: string
+        legalDocumentFileId:
+          type: string
+        state:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ChangeElectionStateRequest:
+      type: object
+      properties:
+        evaluationDate:
+          type: string
+          format: date-time
+          description: Fecha y hora simulada en la que se evalúa la transición
+          example: '2027-03-16T00:00:00-06:00'
+      required:
+      - evaluationDate
+    ChangeElectionStateResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        name:
+          type: string
+        partyRegistrationDeadline:
+          type: string
+          format: date-time
+        candidacyRegistrationDeadline:
+          type: string
+          format: date-time
+        voterRegistrationDeadline:
+          type: string
+          format: date-time
+        startDate:
+          type: string
+          format: date-time
+        endDate:
+          type: string
+          format: date-time
+        state:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    GetProfileResponse:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+        cui:
+          type: string
+        name:
+          type: string
+        lastName:
+          type: string
+        email:
+          type: string
+    PartyResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        electionId:
+          type: integer
+          format: int64
+        electionCode:
+          type: string
+        code:
+          type: string
+        createdByUserId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        acronym:
+          type: string
+        logoFileId:
+          type: string
+        documentationFileId:
+          type: string
+        phone:
+          type: string
+        state:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ReviewResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        previousState:
+          type: string
+        newState:
+          type: string
+        reason:
+          type: string
+        reviewedByUserId:
+          type: integer
+          format: int64
+        reviewedAt:
+          type: string
+          format: date-time
+    TrackPartyResponse:
+      type: object
+      properties:
+        party:
+          $ref: '#/components/schemas/PartyResponse'
+        reviewHistory:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewResponse'
+    CandidacyResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        electionId:
+          type: integer
+          format: int64
+        electionCode:
+          type: string
+        politicalPartyId:
+          type: integer
+          format: int64
+        partyCode:
+          type: string
+        createdByUserId:
+          type: integer
+          format: int64
+        candidateCui:
+          type: string
+        publicOffice:
+          type: string
+        municipalityCode:
+          type: string
+        photoFileId:
+          type: string
+        legalDocumentFileId:
+          type: string
+        state:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ConsultElectionCatalogResponse:
+      type: object
+      properties:
+        parties:
+          $ref: '#/components/schemas/PageResponsePartyResponse'
+        candidacies:
+          $ref: '#/components/schemas/PageResponseCandidacyResponse'
+    PageResponseCandidacyResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidacyResponse'
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+    PageResponsePartyResponse:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/PartyResponse'
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+    TrackCandidacyResponse:
+      type: object
+      properties:
+        candidacy:
+          $ref: '#/components/schemas/CandidacyResponse'
+        reviewHistory:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewResponse'
+    ConsultUserResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        cui:
+          type: string
+        active:
+          type: boolean
+    ConsultUserEmailResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        email:
+          type: string
+    ElectoralTableResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        pollingStationId:
+          type: integer
+          format: int64
+        stationCode:
+          type: string
+        code:
+          type: string
+        capacity:
+          type: integer
+          format: int32
+    PollingStationResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        code:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+        departmentCode:
+          type: string
+        municipalityCode:
+          type: string
+  securitySchemes:
+    bearerAuth:
+      type: http
+      description: Token JWT de acceso
+      scheme: bearer
+      bearerFormat: JWT

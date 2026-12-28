@@ -1,0 +1,626 @@
+openapi: 3.1.0
+info:
+  title: API de Votación
+  description: Papeleta, emisión del voto, participación y resultados.
+  version: v1
+servers:
+- url: http://localhost:8083
+  description: Acceso directo al servicio en local
+tags:
+- name: Resultados
+  description: Consulta pública de resultados preliminares
+- name: Votación
+  description: Indicadores públicos de participación electoral
+paths:
+  /v1/elections/{electionId}/votes:
+    post:
+      tags:
+      - Votación
+      summary: Emitir una papeleta
+      description: evaluationDate es la fecha simulada de emisión. La papeleta guardada no contiene el identificador
+        del votante ni de su mesa.
+      operationId: handle
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CastVoteRequest'
+        required: true
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '201':
+          description: Voto aceptado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CastVoteResponse'
+        '400':
+          description: Selecciones inválidas
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CastVoteResponse'
+        '401':
+          description: Se requiere autenticación
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CastVoteResponse'
+        '404':
+          description: Elección no encontrada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CastVoteResponse'
+        '409':
+          description: Elección cerrada, votante no habilitado o voto duplicado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/CastVoteResponse'
+      security:
+      - bearerAuth: []
+  /v1/elections/{electionId}/results/preliminary/publication:
+    post:
+      tags:
+      - Resultados
+      summary: Publicar resultados preliminares
+      description: El cuerpo incluye publicationDate para la simulación de fecha.
+      operationId: handle_1
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishPreliminaryResultsRequest'
+        required: true
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '200':
+          description: Resultados preliminares publicados
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PublishPreliminaryResultsResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PublishPreliminaryResultsResponse'
+        '403':
+          description: Se requiere rol administrador
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PublishPreliminaryResultsResponse'
+        '404':
+          description: Elección no encontrada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PublishPreliminaryResultsResponse'
+        '409':
+          description: Resultados no disponibles para publicar
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PublishPreliminaryResultsResponse'
+      security:
+      - bearerAuth: []
+  /v1/elections/{electionId}/results/final/publication:
+    post:
+      tags:
+      - Resultados
+      summary: Publicar resultados definitivos
+      description: El cuerpo incluye publicationDate para la simulación de fecha. Todos los resultados deben ser
+        preliminares. La elección pasa a PUBLICADA.
+      operationId: handle_2
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishFinalResultsRequest'
+        required: true
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '200':
+          description: Resultados definitivos publicados
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PublishFinalResultsResponse'
+        '401':
+          description: Token ausente o inválido
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PublishFinalResultsResponse'
+        '403':
+          description: Se requiere rol administrador
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PublishFinalResultsResponse'
+        '404':
+          description: Elección no encontrada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PublishFinalResultsResponse'
+        '409':
+          description: Resultados no disponibles para publicar
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/PublishFinalResultsResponse'
+      security:
+      - bearerAuth: []
+  /v1/elections/{electionId}/results/preliminary:
+    get:
+      tags:
+      - Resultados
+      summary: Consultar resultados preliminares
+      operationId: handle_3
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: scope
+        in: query
+        description: NACIONAL, DEPARTAMENTAL o MUNICIPAL
+        required: false
+        schema:
+          type: string
+          default: NACIONAL
+        example: NACIONAL
+      - name: scopeCode
+        in: query
+        description: Código de departamento o municipio; para NACIONAL se usa NACIONAL
+        required: false
+        schema:
+          type: string
+          default: NACIONAL
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '200':
+          description: Resultados publicados
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultPreliminaryResultsResponse'
+        '404':
+          description: Los resultados preliminares todavía no están publicados
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultPreliminaryResultsResponse'
+  /v1/elections/{electionId}/results/final:
+    get:
+      tags:
+      - Resultados
+      summary: Consultar resultados definitivos
+      description: Devuelve JSON o PDF según el encabezado Accept (application/json o application/pdf). El parámetro
+        opcional format (JSON o PDF) tiene prioridad sobre Accept.
+      operationId: handle_4
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: scope
+        in: query
+        description: NACIONAL, DEPARTAMENTAL o MUNICIPAL
+        required: false
+        schema:
+          type: string
+          default: NACIONAL
+        example: NACIONAL
+      - name: scopeCode
+        in: query
+        description: Código de departamento o municipio
+        required: false
+        schema:
+          type: string
+          default: NACIONAL
+        example: NACIONAL
+      - name: format
+        in: query
+        description: 'Opcional: JSON o PDF. Si se omite se usa el encabezado Accept'
+        required: false
+        schema:
+          type: string
+        example: JSON
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '200':
+          description: Resultados definitivos consultados
+          content:
+            '*/*':
+              schema:
+                type: object
+        '400':
+          description: Formato o ámbito inválido
+          content:
+            '*/*':
+              schema:
+                type: object
+        '404':
+          description: Los resultados definitivos no están publicados
+          content:
+            '*/*':
+              schema:
+                type: object
+  /v1/elections/{electionId}/participation:
+    get:
+      tags:
+      - Votación
+      summary: Consultar participación agregada
+      description: Público desde que la elección abre. Sin filtros devuelve datos nacionales, departamentales y
+        municipales.
+      operationId: handle_5
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: departmentCode
+        in: query
+        description: Código de departamento
+        required: false
+        schema:
+          type: string
+        example: '01'
+      - name: municipalityCode
+        in: query
+        description: Código de municipio
+        required: false
+        schema:
+          type: string
+        example: '0101'
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '200':
+          description: Participación consultada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultParticipationResponse'
+        '404':
+          description: Elección o territorio no encontrado
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultParticipationResponse'
+        '409':
+          description: La elección todavía no está abierta
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultParticipationResponse'
+  /v1/elections/{electionId}/ballot:
+    get:
+      tags:
+      - Votación
+      summary: Consultar la papeleta personal
+      operationId: handle_6
+      parameters:
+      - name: electionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '500':
+          description: Internal Server Error
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetail'
+        '200':
+          description: Papeleta consultada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultBallotResponse'
+        '401':
+          description: Se requiere autenticación
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultBallotResponse'
+        '404':
+          description: Elección no encontrada
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultBallotResponse'
+        '409':
+          description: Ciudadano no empadronado o papeleta no disponible
+          content:
+            '*/*':
+              schema:
+                $ref: '#/components/schemas/ConsultBallotResponse'
+      security:
+      - bearerAuth: []
+components:
+  schemas:
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+        properties:
+          type: object
+          additionalProperties: {}
+    CastVoteRequest:
+      type: object
+      properties:
+        evaluationDate:
+          type: string
+          format: date-time
+        selections:
+          type: array
+          items:
+            $ref: '#/components/schemas/SelectionRequest'
+          minItems: 1
+      required:
+      - evaluationDate
+      - selections
+    SelectionRequest:
+      type: object
+      properties:
+        publicOffice:
+          type: string
+          minLength: 1
+        candidacyId:
+          type: integer
+          format: int64
+        blank:
+          type: boolean
+      required:
+      - blank
+      - publicOffice
+    CastVoteResponse:
+      type: object
+      properties:
+        electionId:
+          type: integer
+          format: int64
+        acceptedAt:
+          type: string
+          format: date-time
+        accepted:
+          type: boolean
+    PublishPreliminaryResultsRequest:
+      type: object
+      properties:
+        publicationDate:
+          type: string
+          format: date-time
+      required:
+      - publicationDate
+    PublishPreliminaryResultsResponse:
+      type: object
+      properties:
+        electionId:
+          type: integer
+          format: int64
+        publicationState:
+          type: string
+        publishedResultRows:
+          type: integer
+          format: int32
+        publishedAt:
+          type: string
+          format: date-time
+    PublishFinalResultsRequest:
+      type: object
+      properties:
+        publicationDate:
+          type: string
+          format: date-time
+      required:
+      - publicationDate
+    PublishFinalResultsResponse:
+      type: object
+      properties:
+        electionId:
+          type: integer
+          format: int64
+        publicationState:
+          type: string
+        publishedResultRows:
+          type: integer
+          format: int32
+        publishedAt:
+          type: string
+          format: date-time
+    CandidateVotes:
+      type: object
+      properties:
+        candidacyId:
+          type: integer
+          format: int64
+        votes:
+          type: integer
+          format: int64
+        percentage:
+          type: number
+    ConsultPreliminaryResultsResponse:
+      type: object
+      properties:
+        electionId:
+          type: integer
+          format: int64
+        electionCode:
+          type: string
+        electionName:
+          type: string
+        scope:
+          type: string
+        scopeCode:
+          type: string
+        publicationState:
+          type: string
+        offices:
+          type: array
+          items:
+            $ref: '#/components/schemas/OfficeResults'
+    OfficeResults:
+      type: object
+      properties:
+        publicOffice:
+          type: string
+        blankVotes:
+          type: integer
+          format: int64
+        blankPercentage:
+          type: number
+        totalVotes:
+          type: integer
+          format: int64
+        calculatedAt:
+          type: string
+          format: date-time
+        publishedAt:
+          type: string
+          format: date-time
+        candidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateVotes'
+    ConsultParticipationResponse:
+      type: object
+      properties:
+        electionId:
+          type: integer
+          format: int64
+        metrics:
+          type: array
+          items:
+            $ref: '#/components/schemas/MetricResponse'
+    MetricResponse:
+      type: object
+      properties:
+        scope:
+          type: string
+        scopeCode:
+          type: string
+        registeredVoters:
+          type: integer
+          format: int64
+        participants:
+          type: integer
+          format: int64
+        participationPercentage:
+          type: number
+        abstentionPercentage:
+          type: number
+    CandidateOption:
+      type: object
+      properties:
+        candidacyId:
+          type: integer
+          format: int64
+        publicOffice:
+          type: string
+        cui:
+          type: string
+        municipalityCode:
+          type: string
+        partyCode:
+          type: string
+        photoFileId:
+          type: string
+    ConsultBallotResponse:
+      type: object
+      properties:
+        electionId:
+          type: integer
+          format: int64
+        municipalityCode:
+          type: string
+        presidentialCandidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateOption'
+        mayoralCandidates:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandidateOption'
+  securitySchemes:
+    bearerAuth:
+      type: http
+      description: Token JWT de acceso
+      scheme: bearer
+      bearerFormat: JWT

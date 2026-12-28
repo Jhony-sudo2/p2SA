@@ -31,8 +31,12 @@ spring:
     username: ${RABBITMQ_USERNAME:guest}
     password: ${RABBITMQ_PASSWORD:guest}
     connection-timeout: 5s
+    # El traceId viaja en los encabezados del mensaje.
+    template:
+      observation-enabled: true
     listener:
       simple:
+        observation-enabled: true
         # Un evento que no se pudo procesar se reintenta con espera creciente; luego va a la cola de fallidos.
         default-requeue-rejected: false
         retry:
@@ -145,3 +149,21 @@ eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+
+management:
+  endpoint:
+    health:
+      # Muestra el estado de cada componente (db, rabbit), sin detalles de conexión.
+      show-components: always
+  health:
+    # El correo es un proveedor externo: si falla, el servicio sigue sano y reintenta el envío.
+    mail:
+      enabled: false
+
+logging:
+  structured:
+    format:
+      console: logstash
+    json:
+      add:
+        service: ${spring.application.name}

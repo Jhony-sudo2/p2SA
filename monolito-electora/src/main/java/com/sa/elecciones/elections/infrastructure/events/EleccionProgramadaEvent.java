@@ -14,6 +14,7 @@ public record EleccionProgramadaEvent(
     Long electionId,
     String code,
     String name,
+    OffsetDateTime voterRegistrationDeadline,
     OffsetDateTime startDate,
     OffsetDateTime endDate,
     OffsetDateTime evaluationDate,

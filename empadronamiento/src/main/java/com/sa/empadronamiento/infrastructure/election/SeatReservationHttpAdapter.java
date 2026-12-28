@@ -12,14 +12,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class SeatReservationHttpAdapter implements ISeatReservationPort, ISeatReleasePort {
   private final SeatReservationClient client;
+  private final RemoteCalls remoteCalls;
 
-  public SeatReservationHttpAdapter(SeatReservationClient client) {
+  public SeatReservationHttpAdapter(SeatReservationClient client, RemoteCalls remoteCalls) {
     this.client = client;
+    this.remoteCalls = remoteCalls;
   }
 
   @Override
   public Optional<SeatData> reserve(UUID sagaId, Long electionId, String municipalityCode) {
-    return RemoteCalls.call(() -> {
+    return remoteCalls.call(() -> {
       try {
         ReserveSeatResponse seat =
             client.reserve(sagaId, new ReserveSeatRequest(electionId, municipalityCode));
@@ -34,7 +36,7 @@ public class SeatReservationHttpAdapter implements ISeatReservationPort, ISeatRe
 
   @Override
   public void release(UUID sagaId) {
-    RemoteCalls.call(() -> {
+    remoteCalls.call(() -> {
       client.release(sagaId);
       return null;
     });

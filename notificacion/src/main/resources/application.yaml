@@ -27,8 +27,12 @@ spring:
     username: ${RABBITMQ_USERNAME:guest}
     password: ${RABBITMQ_PASSWORD:guest}
     connection-timeout: 5s
+    # El traceId viaja en los encabezados del mensaje.
+    template:
+      observation-enabled: true
     listener:
       simple:
+        observation-enabled: true
         # Un evento que no se pudo procesar se reintenta con espera creciente; luego va a la cola de fallidos.
         default-requeue-rejected: false
         retry:
@@ -54,10 +58,11 @@ security:
   jwt:
     secret-key: ${JWT_SECRET_KEY:}
     service-token-expiration: 2m
-  # Documentación OpenAPI: no requiere token.
+  # Documentación OpenAPI y health check: no requieren token.
   public:
     routes:
       - "GET:/v3/api-docs"
+      - "GET:/actuator/health"
 
 eureka:
   client:
@@ -72,3 +77,21 @@ notifications:
     max-interval: ${NOTIFICATION_RETRY_MAX_INTERVAL:10m}
     # Cada cuánto se buscan notificaciones por reintentar.
     check-interval: ${NOTIFICATION_RETRY_CHECK_INTERVAL:10s}
+
+management:
+  endpoint:
+    health:
+      # Muestra el estado de cada componente (db, rabbit), sin detalles de conexión.
+      show-components: always
+  health:
+    # El correo es un proveedor externo: si falla, el servicio sigue sano y reintenta el envío.
+    mail:
+      enabled: false
+
+logging:
+  structured:
+    format:
+      console: logstash
+    json:
+      add:
+        service: ${spring.application.name}

@@ -23,8 +23,12 @@ spring:
     username: ${RABBITMQ_USERNAME:guest}
     password: ${RABBITMQ_PASSWORD:guest}
     connection-timeout: 5s
+    # El traceId viaja en los encabezados del mensaje.
+    template:
+      observation-enabled: true
     listener:
       simple:
+        observation-enabled: true
         # Un evento que no se pudo procesar se reintenta con espera creciente; luego va a la cola de fallidos.
         default-requeue-rejected: false
         retry:
@@ -42,15 +46,45 @@ security:
   jwt:
     secret-key: ${JWT_SECRET_KEY:}
     service-token-expiration: 2m
-  # Consultas públicas y documentación OpenAPI: no requieren token.
+  # Consultas públicas, documentación OpenAPI y health check: no requieren token.
   public:
     routes:
       - "GET:/v1/elections/*/participation"
       - "GET:/v1/elections/*/results/preliminary"
       - "GET:/v1/elections/*/results/final"
       - "GET:/v3/api-docs"
+      - "GET:/actuator/health"
 
 eureka:
   client:
     service-url:
       defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+
+resilience:
+  retry:
+    # Intentos en total, contando el primero. La espera entre ellos se duplica cada vez.
+    max-attempts: ${HTTP_RETRY_MAX_ATTEMPTS:3}
+    initial-interval: ${HTTP_RETRY_INITIAL_INTERVAL:300ms}
+  circuit-breaker:
+    # El circuito se abre si falla este porcentaje de las últimas llamadas, con un mínimo de llamadas.
+    # Cada reintento cuenta: con un mínimo bajo, una sola petición fallida bastaría para abrirlo.
+    window-size: ${CIRCUIT_BREAKER_WINDOW_SIZE:10}
+    minimum-calls: ${CIRCUIT_BREAKER_MINIMUM_CALLS:10}
+    failure-rate: ${CIRCUIT_BREAKER_FAILURE_RATE:50}
+    # Pasado este tiempo deja pasar unas llamadas de prueba; si funcionan, se cierra.
+    open-time: ${CIRCUIT_BREAKER_OPEN_TIME:10s}
+    trial-calls: ${CIRCUIT_BREAKER_TRIAL_CALLS:2}
+
+management:
+  endpoint:
+    health:
+      # Muestra el estado de cada componente (db, rabbit), sin detalles de conexión.
+      show-components: always
+
+logging:
+  structured:
+    format:
+      console: logstash
+    json:
+      add:
+        service: ${spring.application.name}

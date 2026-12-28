@@ -1,0 +1,11 @@
+# Perfil de demostracion: activar con SPRING_PROFILES_ACTIVE=demo.
+# Agrega los datos ficticios (db/demo) a las migraciones del esquema.
+spring:
+  flyway:
+    locations:
+      - classpath:db/migration
+      - classpath:db/demo
+    placeholders:
+      # Correo de las cuentas demo: <local>+NN@<dominio>, igual que en el monolito.
+      demo_email_local: ${DEMO_EMAIL_LOCAL:ciudadano.demo}
+      demo_email_domain: ${DEMO_EMAIL_DOMAIN:example.com}

@@ -32,6 +32,7 @@ public class ElectionStatePublisher implements IElectionStateNotificationPort {
         election.id(),
         election.code(),
         election.name(),
+        election.voterRegistrationDeadline(),
         election.startDate(),
         election.endDate(),
         evaluationDate,

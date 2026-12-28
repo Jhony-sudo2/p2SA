@@ -2,12 +2,15 @@
 -- classpath:db/demo a spring.flyway.locations). Nunca se ejecutan en el perfil por defecto.
 --
 -- 51 cuentas de ciudadanos (rol USER) con CUI que existen en el servicio RENAP del curso: los 50
--- votantes de los datos minimos (demo/eleccion-datos-minimos.sql) y un menor de edad que la
+-- votantes de los datos minimos (los empadrona la migracion demo de empadronamiento) y un menor de edad que la
 -- coleccion usa como caso negativo.
 -- Se guarda solo lo que exige users.users: el nombre es ficticio, y la fecha de nacimiento y el
 -- municipio los sigue tomando de RENAP el empadronamiento. La eleccion de datos minimos no va aqui:
 -- la carga DemoElectionDataLoader al terminar el arranque, porque necesita las cuentas iniciales de
 -- admin y revisor y los archivos de ejemplo en Silo.
+--
+-- Los id son fijos (900001 a 900051) porque los datos demo de empadronamiento, votacion y notificacion
+-- se refieren a estos usuarios por id y ningun servicio lee la base de otro.
 --
 -- Contrasena ficticia de demostracion de todas las cuentas: hola123456 (hash BCrypt, factor 10).
 -- Correo: ${demo_email_local}+NN@${demo_email_domain}; se configura con DEMO_EMAIL_LOCAL y
@@ -16,8 +19,8 @@
 -- Migracion repetible e idempotente: no duplica cuentas por CUI ni por correo y no bloquea
 -- migraciones versionadas futuras.
 
-INSERT INTO users.users (cui, name, last_name, email, password, created_at, is_active, birth_date, role)
-SELECT d.cui, d.name, d.last_name,
+INSERT INTO users.users (id, cui, name, last_name, email, password, created_at, is_active, birth_date, role)
+SELECT 900000 + d.suffix::int, d.cui, d.name, d.last_name,
        '${demo_email_local}+' || d.suffix || '@${demo_email_domain}',
        '$2a$10$WPQbSuD7WO2k3q7p0NdTC.wr0bUZg1iECpFrCuM9v6yEClLr8cmAy',
        TIMESTAMP '2026-12-01 08:00:00', TRUE, d.birth_date, 'USER'
