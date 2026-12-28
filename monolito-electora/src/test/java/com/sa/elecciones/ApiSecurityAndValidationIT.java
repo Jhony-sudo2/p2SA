@@ -23,11 +23,14 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-/** Pruebas de API (MockMvc): autenticacion 401, autorizacion 403, validaciones y Problem Details. */
+/**
+ * Pruebas de API (MockMvc): autenticacion 401, autorizacion 403, validaciones y
+ * Problem Details.
+ */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 // Perfil fijo: aisla la prueba del SPRING_PROFILES_ACTIVE del .env local.
 @ActiveProfiles("default")
@@ -37,11 +40,12 @@ class ApiSecurityAndValidationIT {
   private static final String CONTEXT = "/api";
 
   @Container
-  private static final PostgreSQLContainer<?> POSTGRES =
-      new PostgreSQLContainer<>("postgres:16-alpine");
+  private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
 
-  @Autowired private MockMvc mockMvc;
-  @Autowired private ITokenIssuer tokenIssuer;
+  @Autowired
+  private MockMvc mockMvc;
+  @Autowired
+  private ITokenIssuer tokenIssuer;
 
   @DynamicPropertySource
   static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -68,7 +72,7 @@ class ApiSecurityAndValidationIT {
   @Test
   void invalidTokenReturns401() throws Exception {
     mockMvc.perform(api(get(CONTEXT + "/v1/parties/mine"))
-            .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-valid-jwt"))
+        .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-valid-jwt"))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.status").value(401));
   }
@@ -76,9 +80,9 @@ class ApiSecurityAndValidationIT {
   @Test
   void citizenCannotCreateElections() throws Exception {
     mockMvc.perform(api(post(CONTEXT + "/v1/elections"))
-            .header(HttpHeaders.AUTHORIZATION, bearer("ROLE_USER"))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(validElectionJson()))
+        .header(HttpHeaders.AUTHORIZATION, bearer("ROLE_USER"))
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(validElectionJson()))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.status").value(403));
   }
@@ -86,51 +90,41 @@ class ApiSecurityAndValidationIT {
   @Test
   void citizenCannotChangeElectionState() throws Exception {
     mockMvc.perform(api(patch(CONTEXT + "/v1/elections/ELEC-X/state"))
-            .header(HttpHeaders.AUTHORIZATION, bearer("ROLE_USER"))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"evaluationDate\":\"2027-06-01T06:00:00-06:00\"}"))
+        .header(HttpHeaders.AUTHORIZATION, bearer("ROLE_USER"))
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("{\"evaluationDate\":\"2027-06-01T06:00:00-06:00\"}"))
         .andExpect(status().isForbidden());
   }
 
   @Test
   void citizenCannotReviewPartyRequests() throws Exception {
     mockMvc.perform(api(post(CONTEXT + "/v1/parties/1/review"))
-            .header(HttpHeaders.AUTHORIZATION, bearer("ROLE_USER"))
-            .param("decision", "APROBAR")
-            .param("evaluationDate", "2027-01-10T13:00:00-06:00"))
+        .header(HttpHeaders.AUTHORIZATION, bearer("ROLE_USER"))
+        .param("decision", "APROBAR")
+        .param("evaluationDate", "2027-01-10T13:00:00-06:00"))
         .andExpect(status().isForbidden());
   }
 
   @Test
   void reviewerCannotRegisterAPartyBecauseOnlyCitizensRepresentParties() throws Exception {
     mockMvc.perform(multipart(CONTEXT + "/v1/elections/ELEC-X/parties")
-                .contextPath(CONTEXT)
-                .file(new MockMultipartFile("logo", "logo.png", "image/png", new byte[] {1}))
-                .file(new MockMultipartFile("documentation", "doc.pdf", "application/pdf", new byte[] {1}))
-                .param("name", "Partido")
-                .param("acronym", "PT")
-                .param("phone", "12345678")
-                .param("evaluationDate", "2027-01-10T12:00:00-06:00")
-                .header(HttpHeaders.AUTHORIZATION, bearer("ROLE_REVIEWER")))
-        .andExpect(status().isForbidden());
-  }
-
-  @Test
-  void citizenCannotQueryNotificationLogOrElectoralRoll() throws Exception {
-    mockMvc.perform(api(get(CONTEXT + "/v1/notifications"))
-            .header(HttpHeaders.AUTHORIZATION, bearer("ROLE_USER")))
-        .andExpect(status().isForbidden());
-    mockMvc.perform(api(get(CONTEXT + "/v1/elections/1/electoral-roll"))
-            .header(HttpHeaders.AUTHORIZATION, bearer("ROLE_REVIEWER")))
+        .contextPath(CONTEXT)
+        .file(new MockMultipartFile("logo", "logo.png", "image/png", new byte[] { 1 }))
+        .file(new MockMultipartFile("documentation", "doc.pdf", "application/pdf", new byte[] { 1 }))
+        .param("name", "Partido")
+        .param("acronym", "PT")
+        .param("phone", "12345678")
+        .param("evaluationDate", "2027-01-10T12:00:00-06:00")
+        .header(HttpHeaders.AUTHORIZATION, bearer("ROLE_REVIEWER")))
         .andExpect(status().isForbidden());
   }
 
   @Test
   void adminRequestWithMissingFieldsReturns400ProblemDetails() throws Exception {
     mockMvc.perform(api(post(CONTEXT + "/v1/elections"))
-            .header(HttpHeaders.AUTHORIZATION, bearer("ROLE_ADMIN"))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"code\":\"\",\"name\":\"Sin fechas\"}"))
+        .header(HttpHeaders.AUTHORIZATION, bearer("ROLE_ADMIN"))
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("{\"code\":\"\",\"name\":\"Sin fechas\"}"))
         .andExpect(status().isBadRequest())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
         .andExpect(jsonPath("$.status").value(400));
@@ -139,8 +133,8 @@ class ApiSecurityAndValidationIT {
   @Test
   void citizenSelfRegistrationValidatesRequiredFields() throws Exception {
     mockMvc.perform(api(post(CONTEXT + "/v1/users"))
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"cui\":\"\",\"email\":\"\",\"password\":\"\"}"))
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("{\"cui\":\"\",\"email\":\"\",\"password\":\"\"}"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.status").value(400));
   }

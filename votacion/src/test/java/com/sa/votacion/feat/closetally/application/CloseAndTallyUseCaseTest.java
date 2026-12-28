@@ -11,7 +11,6 @@ import static org.mockito.Mockito.when;
 
 import com.sa.votacion.application.exception.VotacionesConflictException;
 import com.sa.votacion.application.model.BallotSelectionCountData;
-import com.sa.votacion.application.model.ElectionData;
 import com.sa.votacion.application.model.ElectionResultData;
 import com.sa.votacion.application.model.ElectionResultDetailData;
 import com.sa.votacion.application.port.out.IElectionQueryRepository;
