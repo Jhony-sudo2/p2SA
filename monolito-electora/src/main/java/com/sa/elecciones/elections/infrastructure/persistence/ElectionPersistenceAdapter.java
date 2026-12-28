@@ -461,10 +461,4 @@ public class ElectionPersistenceAdapter implements IElectionRepository, IPartyRe
         .toList();
   }
 
-  @Override
-  @Transactional
-  public boolean reserveAvailableSeat(Long electionId, Long electoralTableId) {
-    return tables.reserveAvailableSeat(electionId, electoralTableId) == 1;
-  }
-
 }

@@ -17,6 +17,7 @@ import com.sa.elecciones.elections.application.model.ElectionChangeData;
 import com.sa.elecciones.elections.application.model.ElectionData;
 import com.sa.elecciones.elections.application.port.out.IElectionChangeRepository;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
+import com.sa.elecciones.elections.domain.ElectionRuleException;
 import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.elecciones.elections.domain.PoliticalState;
 import com.sa.elecciones.elections.domain.PublicOffice;
@@ -50,7 +51,7 @@ class ChangeElectionStateUseCaseTest {
     givenCurrentState(ElectionState.PROGRAMADA);
     ChangeElectionStateCommand command = command(ELECTION_START.minusSeconds(1));
 
-    assertThrows(ElectionConflictException.class, () -> useCase.execute(command));
+    assertThrows(ElectionRuleException.class, () -> useCase.execute(command));
 
     verify(electionRepository, never()).saveElection(any(ElectionData.class));
     verify(electionChangeRepository, never()).saveElectionChange(any(ElectionChangeData.class));
@@ -77,7 +78,7 @@ class ChangeElectionStateUseCaseTest {
   void scheduledElectionCannotOpenAtOrAfterItsEndDate() {
     givenCurrentState(ElectionState.PROGRAMADA);
 
-    assertThrows(ElectionConflictException.class, () -> useCase.execute(command(ELECTION_END)));
+    assertThrows(ElectionRuleException.class, () -> useCase.execute(command(ELECTION_END)));
 
     verify(electionRepository, never()).saveElection(any(ElectionData.class));
   }
@@ -103,10 +104,9 @@ class ChangeElectionStateUseCaseTest {
   void configurationCannotBeScheduledBeforeCandidacyRegistrationDeadline() {
     givenCurrentState(ElectionState.CONFIGURACION);
 
-    assertThrows(ElectionConflictException.class,
+    assertThrows(ElectionRuleException.class,
         () -> useCase.execute(command(CANDIDACY_DEADLINE.minusSeconds(1))));
 
-    verify(changeRepository, never()).hasApprovedPresidency(1L);
     verify(electionRepository, never()).saveElection(any(ElectionData.class));
   }
 

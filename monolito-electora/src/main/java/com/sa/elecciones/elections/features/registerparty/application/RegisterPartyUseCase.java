@@ -8,7 +8,6 @@ import com.sa.elecciones.elections.application.model.PartyData;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
 import com.sa.elecciones.elections.application.port.out.IFileStorage;
 import com.sa.elecciones.elections.application.port.out.IPartyRepository;
-import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.elecciones.elections.domain.PoliticalState;
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -32,7 +31,7 @@ public class RegisterPartyUseCase {
   public RegisterPartyResult execute(RegisterPartyCommand command) {
     ElectionData election = electionRepository.findElectionByCode(command.electionCode())
         .orElseThrow(() -> new ElectionNotFoundException("Election not found"));
-    requireOpenRegistration(election, election.partyRegistrationDeadline(), command.evaluationDate());
+    election.toDomain().requirePartyRegistrationOpen(command.evaluationDate());
     validateFields(command.name(), command.acronym(), command.phone());
     ElectionFileRules.validateImage(command.logo(), "Logo");
     ElectionFileRules.validatePdf(command.documentation(), "Documentation");
@@ -52,16 +51,6 @@ public class RegisterPartyUseCase {
       deleteQuietly(logoId);
       deleteQuietly(documentId);
       throw exception;
-    }
-  }
-
-  static void requireOpenRegistration(ElectionData election, OffsetDateTime deadline,
-      OffsetDateTime evaluationDate) {
-    if (evaluationDate == null) {
-      throw new IllegalArgumentException("Evaluation date is required");
-    }
-    if (election.state() != ElectionState.CONFIGURACION || !evaluationDate.isBefore(deadline)) {
-      throw new ElectionConflictException("Registration is closed for this election");
     }
   }
 

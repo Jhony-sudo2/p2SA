@@ -4,9 +4,7 @@ import com.sa.elecciones.elections.application.exception.ElectionConflictExcepti
 import com.sa.elecciones.elections.application.model.ElectionData;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
 import com.sa.elecciones.elections.domain.Election;
-import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.elecciones.elections.features.createelection.application.port.out.ICreateElectionRepository;
-import java.time.OffsetDateTime;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,24 +21,16 @@ public class CreateElectionUseCase {
 
   @Transactional
   public CreateElectionResult execute(CreateElectionCommand command) {
-    Election.validateCalendar(command.evaluationDate(), command.partyRegistrationDeadline(),
-        command.candidacyRegistrationDeadline(), command.voterRegistrationDeadline(),
-        command.startDate(), command.endDate());
-    if (command.code() == null || command.code().isBlank()
-        || command.name() == null || command.name().isBlank()) {
-      throw new IllegalArgumentException("Election code and name are required");
-    }
-    if (createElectionRepository.existsElectionByCode(command.code().trim())) {
+    Election election = Election.create(command.code(), command.name(),
+        command.partyRegistrationDeadline(), command.candidacyRegistrationDeadline(),
+        command.voterRegistrationDeadline(), command.startDate(), command.endDate(),
+        command.evaluationDate());
+    if (createElectionRepository.existsElectionByCode(election.getCode())) {
       throw new ElectionConflictException("Election code already exists");
     }
     if (createElectionRepository.existsUnpublishedElection()) {
       throw new ElectionConflictException("An unpublished election already exists");
     }
-    OffsetDateTime evaluationDate = command.evaluationDate();
-    ElectionData election = new ElectionData(null, command.code().trim(), command.name().trim(),
-        command.partyRegistrationDeadline(), command.candidacyRegistrationDeadline(),
-        command.voterRegistrationDeadline(), command.startDate(), command.endDate(), evaluationDate, null,
-        ElectionState.CONFIGURACION);
-    return new CreateElectionResult(electionRepository.saveElection(election));
+    return new CreateElectionResult(electionRepository.saveElection(ElectionData.from(election)));
   }
 }

@@ -18,6 +18,7 @@ import com.sa.elecciones.elections.application.port.out.IElectionRepository;
 import com.sa.elecciones.elections.application.port.out.IFileStorage;
 import com.sa.elecciones.elections.application.port.out.IPartyRepository;
 import com.sa.elecciones.elections.application.port.out.IPollingStationRepository;
+import com.sa.elecciones.elections.domain.ElectionRuleException;
 import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.elecciones.elections.domain.PoliticalState;
 import com.sa.elecciones.elections.domain.PublicOffice;
@@ -90,7 +91,7 @@ class RegisterCandidacyUseCaseTest {
 
   @Test
   void registrationAtCandidacyDeadlineIsRejectedBeforeExternalCalls() {
-    assertThrows(com.sa.elecciones.elections.application.exception.ElectionConflictException.class,
+    assertThrows(ElectionRuleException.class,
         () -> useCase.execute(command(CANDIDACY_DEADLINE)));
 
     verify(partyRepository, never()).findPartyById(10L);

@@ -14,10 +14,11 @@ import com.sa.elecciones.elections.application.exception.ElectionForbiddenExcept
 import com.sa.elecciones.elections.application.model.PartyData;
 import com.sa.elecciones.elections.application.model.ReviewHistoryData;
 import com.sa.elecciones.elections.application.model.UploadedFile;
-import com.sa.elecciones.elections.application.port.out.IFileStorage;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
+import com.sa.elecciones.elections.application.port.out.IFileStorage;
 import com.sa.elecciones.elections.application.port.out.IPartyRepository;
 import com.sa.elecciones.elections.application.port.out.IReviewHistoryRepository;
+import com.sa.elecciones.elections.domain.ElectionRuleException;
 import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.elecciones.elections.domain.PoliticalState;
 import com.sa.elecciones.elections.features.correctparty.application.CorrectPartyCommand;
@@ -86,7 +87,7 @@ class CorrectPartyUseCaseTest {
     CorrectPartyCommand command = new CorrectPartyCommand(10L, 7L, "Corrected Party", "CP",
         "55559876", png(), pdf(), PARTY_DEADLINE);
 
-    assertThrows(com.sa.elecciones.elections.application.exception.ElectionConflictException.class,
+    assertThrows(ElectionRuleException.class,
         () -> useCase.execute(command));
 
     verify(partyRepository, never()).saveParty(any(PartyData.class));

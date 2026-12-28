@@ -4,17 +4,17 @@ import static com.sa.votacion.VotacionesTestFixtures.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sa.votacion.application.exception.VotacionesConflictException;
-import com.sa.votacion.application.model.BallotSelectionData;
 import com.sa.votacion.application.model.VoterParticipationData;
 import com.sa.votacion.application.port.out.IElectionQueryRepository;
 import com.sa.votacion.application.port.out.IRegistrationQueryRepository;
+import com.sa.votacion.domain.Ballot;
+import com.sa.votacion.domain.BallotRejectedException;
+import com.sa.votacion.domain.BallotSelection;
 import com.sa.votacion.domain.ElectionState;
 import com.sa.votacion.domain.PublicOffice;
 import com.sa.votacion.feat.castvote.application.port.out.ICastVoteRepository;
@@ -47,15 +47,16 @@ class CastVoteUseCaseTest {
     assertEquals(VOTE_DATE, result.acceptedAt());
     ArgumentCaptor<VoterParticipationData> participationCaptor =
         ArgumentCaptor.forClass(VoterParticipationData.class);
-    ArgumentCaptor<List> selectionCaptor = ArgumentCaptor.forClass(List.class);
+    ArgumentCaptor<Ballot> ballotCaptor = ArgumentCaptor.forClass(Ballot.class);
     verify(voteRepository).saveParticipationAndAnonymousBallot(
-        participationCaptor.capture(), eq(MUNICIPALITY_CODE), selectionCaptor.capture());
+        participationCaptor.capture(), ballotCaptor.capture());
     assertEquals(USER_ID, participationCaptor.getValue().userId());
     assertEquals(TABLE_ID, participationCaptor.getValue().electoralTableId());
     assertEquals(VOTE_DATE, participationCaptor.getValue().votedAt());
-    List<?> savedSelections = selectionCaptor.getValue();
-    assertEquals(2, savedSelections.size());
-    BallotSelectionData blankSelection = (BallotSelectionData) savedSelections.get(1);
+    Ballot ballot = ballotCaptor.getValue();
+    assertEquals(MUNICIPALITY_CODE, ballot.getMunicipalityCode());
+    assertEquals(2, ballot.getSelections().size());
+    BallotSelection blankSelection = ballot.getSelections().get(1);
     assertEquals(PublicOffice.ALCALDIA, blankSelection.publicOffice());
     assertTrue(blankSelection.blank());
     assertTrue(blankSelection.candidacyId() == null);
@@ -70,7 +71,7 @@ class CastVoteUseCaseTest {
     assertThrows(VotacionesConflictException.class, () -> useCase.execute(command));
 
     verify(voteRepository, never()).saveParticipationAndAnonymousBallot(
-        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString(), anyList());
+        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
   }
 
   @Test
@@ -81,7 +82,7 @@ class CastVoteUseCaseTest {
     assertThrows(VotacionesConflictException.class, () -> useCase.execute(command));
 
     verify(voteRepository, never()).saveParticipationAndAnonymousBallot(
-        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString(), anyList());
+        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
   }
 
   @Test
@@ -120,7 +121,7 @@ class CastVoteUseCaseTest {
         () -> useCase.execute(new CastVoteCommand(ELECTION_ID, USER_ID, VOTE_DATE, validSelections())));
 
     verify(voteRepository, never()).saveParticipationAndAnonymousBallot(
-        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString(), anyList());
+        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
   }
 
   @Test
@@ -138,7 +139,7 @@ class CastVoteUseCaseTest {
         new VoteSelectionCommand("PRESIDENCIA", 202L, false),
         new VoteSelectionCommand("ALCALDIA", 203L, false)));
 
-    assertThrows(VotacionesConflictException.class, () -> useCase.execute(command));
+    assertThrows(BallotRejectedException.class, () -> useCase.execute(command));
   }
 
   @Test
@@ -148,12 +149,12 @@ class CastVoteUseCaseTest {
         new VoteSelectionCommand("PRESIDENCIA", 201L, false),
         new VoteSelectionCommand("ALCALDIA", 204L, false)));
 
-    assertThrows(VotacionesConflictException.class, () -> useCase.execute(command));
+    assertThrows(BallotRejectedException.class, () -> useCase.execute(command));
   }
 
   @Test
   void rejectsBlankSelectionThatIncludesACandidacy() {
-    givenVoterCanVote();
+    givenVoterRegisteredAndHasNotVoted();
     CastVoteCommand command = command(List.of(
         new VoteSelectionCommand("PRESIDENCIA", 201L, false),
         new VoteSelectionCommand("ALCALDIA", 202L, true)));

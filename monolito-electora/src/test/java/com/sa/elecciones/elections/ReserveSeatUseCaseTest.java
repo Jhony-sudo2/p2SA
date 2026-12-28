@@ -3,7 +3,6 @@ package com.sa.elecciones.elections;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -16,6 +15,7 @@ import com.sa.elecciones.elections.application.exception.ElectionNotFoundExcepti
 import com.sa.elecciones.elections.application.model.ElectoralTableData;
 import com.sa.elecciones.elections.application.model.SeatReservationData;
 import com.sa.elecciones.elections.domain.ElectionState;
+import com.sa.elecciones.elections.domain.ElectoralTable;
 import com.sa.elecciones.elections.domain.SeatReservationState;
 import com.sa.elecciones.elections.features.reserveseat.application.ReserveSeatCommand;
 import com.sa.elecciones.elections.features.reserveseat.application.ReserveSeatUseCase;
@@ -41,10 +41,14 @@ class ReserveSeatUseCaseTest {
     givenElection(ElectionState.PROGRAMADA);
     when(elections.findTablesByElectionIdAndMunicipalityCode(1L, "0101"))
         .thenReturn(List.of(full, free));
-    when(elections.reserveAvailableSeat(1L, 41L)).thenReturn(true);
+    when(reservations.findTableForUpdate(40L)).thenReturn(new ElectoralTable(40L, 0));
+    ElectoralTable lastSeat = new ElectoralTable(41L, 1);
+    when(reservations.findTableForUpdate(41L)).thenReturn(lastSeat);
 
     assertEquals(free, useCase.reserve(COMMAND).table());
 
+    assertEquals(0, lastSeat.getAvailableSeats());
+    verify(reservations).saveAvailableSeats(lastSeat);
     InOrder order = inOrder(reservations);
     order.verify(reservations).lockSaga(SAGA);
     order.verify(reservations).findBySagaId(SAGA);
@@ -56,6 +60,7 @@ class ReserveSeatUseCaseTest {
     givenElection(ElectionState.PROGRAMADA);
     when(elections.findTablesByElectionIdAndMunicipalityCode(1L, "0101"))
         .thenReturn(List.of(ElectionTestFixtures.table()));
+    when(reservations.findTableForUpdate(40L)).thenReturn(new ElectoralTable(40L, 0));
 
     assertThrows(ElectionConflictException.class, () -> useCase.reserve(COMMAND));
     verify(reservations, never()).save(any());
@@ -66,7 +71,7 @@ class ReserveSeatUseCaseTest {
     assertThrows(ElectionNotFoundException.class, () -> useCase.reserve(COMMAND));
     givenElection(ElectionState.ABIERTA);
     assertThrows(ElectionConflictException.class, () -> useCase.reserve(COMMAND));
-    verify(elections, never()).reserveAvailableSeat(anyLong(), anyLong());
+    verify(reservations, never()).saveAvailableSeats(any());
   }
 
   @Test
@@ -80,7 +85,7 @@ class ReserveSeatUseCaseTest {
         () -> useCase.reserve(new ReserveSeatCommand(SAGA, 2L, "0101")));
     assertThrows(ElectionConflictException.class,
         () -> useCase.reserve(new ReserveSeatCommand(SAGA, 1L, "0201")));
-    verify(elections, never()).reserveAvailableSeat(anyLong(), anyLong());
+    verify(reservations, never()).saveAvailableSeats(any());
   }
 
   @Test
@@ -88,17 +93,20 @@ class ReserveSeatUseCaseTest {
     givenReservation(null, SeatReservationState.LIBERADA);
 
     assertThrows(ElectionConflictException.class, () -> useCase.reserve(COMMAND));
-    verify(elections, never()).reserveAvailableSeat(anyLong(), anyLong());
+    verify(reservations, never()).saveAvailableSeats(any());
   }
 
   @Test
   void releaseReturnsTheReservedSeat() {
     givenReservation(40L, SeatReservationState.RESERVADA);
+    ElectoralTable table = new ElectoralTable(40L, 0);
+    when(reservations.findTableForUpdate(40L)).thenReturn(table);
 
     useCase.release(SAGA);
 
     verify(reservations).save(reservation(40L, SeatReservationState.LIBERADA));
-    verify(reservations).returnSeat(40L);
+    assertEquals(1, table.getAvailableSeats());
+    verify(reservations).saveAvailableSeats(table);
   }
 
   @Test
@@ -108,7 +116,7 @@ class ReserveSeatUseCaseTest {
     useCase.release(SAGA);
 
     verify(reservations, never()).save(any());
-    verify(reservations, never()).returnSeat(anyLong());
+    verify(reservations, never()).saveAvailableSeats(any());
   }
 
   @Test
@@ -116,7 +124,7 @@ class ReserveSeatUseCaseTest {
     useCase.release(SAGA);
 
     verify(reservations).save(reservation(null, SeatReservationState.LIBERADA));
-    verify(reservations, never()).returnSeat(any());
+    verify(reservations, never()).saveAvailableSeats(any());
   }
 
   private void givenElection(ElectionState state) {

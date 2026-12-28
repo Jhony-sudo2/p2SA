@@ -10,7 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 
-import com.sa.elecciones.elections.application.exception.ElectionConflictException;
+import com.sa.elecciones.elections.domain.ElectionRuleException;
 import com.sa.elecciones.elections.application.model.PartyData;
 import com.sa.elecciones.elections.application.model.UploadedFile;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
@@ -69,7 +69,7 @@ class RegisterPartyUseCaseTest {
 
   @Test
   void registrationAtDeadlineIsRejectedWithoutWritingFiles() {
-    assertThrows(ElectionConflictException.class,
+    assertThrows(ElectionRuleException.class,
         () -> useCase.execute(command(PARTY_DEADLINE)));
 
     verify(fileStorage, never()).store(anyString(), any(UploadedFile.class), anyBoolean());

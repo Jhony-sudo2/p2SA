@@ -1,12 +1,12 @@
 package com.sa.elecciones.elections.features.publishelection.application;
 
-import com.sa.elecciones.elections.application.exception.ElectionConflictException;
 import com.sa.elecciones.elections.application.exception.ElectionNotFoundException;
 import com.sa.elecciones.elections.application.model.ElectionChangeData;
 import com.sa.elecciones.elections.application.model.ElectionData;
 import com.sa.elecciones.elections.application.port.out.IElectionChangeRepository;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
 import com.sa.elecciones.elections.application.port.out.IProcessedEventRepository;
+import com.sa.elecciones.elections.domain.Election;
 import com.sa.elecciones.elections.domain.ElectionState;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,17 +36,15 @@ public class PublishElectionUseCase {
       LOGGER.info("Duplicate event ignored event={}", command.eventId());
       return;
     }
-    ElectionData current = electionRepository.findElectionByIdForUpdate(command.electionId())
-        .orElseThrow(() -> new ElectionNotFoundException("Election not found"));
-    if (current.state() != ElectionState.CERRADA) {
-      throw new ElectionConflictException("Only a closed election can become PUBLICADA");
-    }
-    electionRepository.saveElection(new ElectionData(current.id(), current.code(), current.name(),
-        current.partyRegistrationDeadline(), current.candidacyRegistrationDeadline(),
-        current.voterRegistrationDeadline(), current.startDate(), current.endDate(),
-        current.createdAt(), command.publicationDate(), ElectionState.PUBLICADA));
-    electionChangeRepository.saveElectionChange(new ElectionChangeData(null, current.id(),
-        current.state(), ElectionState.PUBLICADA, command.publishedByUserId(),
+    Election election = electionRepository.findElectionByIdForUpdate(command.electionId())
+        .orElseThrow(() -> new ElectionNotFoundException("Election not found"))
+        .toDomain();
+    ElectionState previousState = election.getState();
+    election.publish(command.publicationDate());
+
+    electionRepository.saveElection(ElectionData.from(election));
+    electionChangeRepository.saveElectionChange(new ElectionChangeData(null, election.getId(),
+        previousState, election.getState(), command.publishedByUserId(),
         command.publicationDate()));
   }
 }

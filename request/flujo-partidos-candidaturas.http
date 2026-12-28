@@ -216,6 +216,10 @@ Content-Disposition: form-data; name="evaluationDate"
 2027-02-10T12:00:00-06:00
 --ElectionFlowBoundary--
 
+### N3. 400: observar sin motivo (va aqui porque la candidatura debe seguir PENDIENTE)
+POST {{baseUrl}}/v1/candidacies/{{mayoralCandidacyId}}/review?decision=OBSERVAR&evaluationDate=2027-02-10T13:00:00-06:00
+Authorization: Bearer {{reviewerToken}}
+
 ### 7A. PENDIENTE -> APROBADO: aprobacion directa de la municipal
 POST {{baseUrl}}/v1/candidacies/{{mayoralCandidacyId}}/review?decision=APROBAR&evaluationDate=2027-02-10T13:00:00-06:00
 Authorization: Bearer {{reviewerToken}}
@@ -303,10 +307,6 @@ Content-Disposition: form-data; name="evaluationDate"
 
 2027-02-11T12:00:00-06:00
 --ElectionFlowBoundary--
-
-### N3. 400: observar sin motivo
-POST {{baseUrl}}/v1/candidacies/{{mayoralCandidacyId}}/review?decision=OBSERVAR&evaluationDate=2027-02-10T13:00:00-06:00
-Authorization: Bearer {{reviewerToken}}
 
 ### N4. 409: el representante no puede postularse a si mismo
 POST {{baseUrl}}/v1/elections/{{electionCode}}/parties/{{partyId}}/candidacies

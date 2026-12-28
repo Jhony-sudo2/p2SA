@@ -8,6 +8,7 @@ import com.sa.elecciones.elections.application.model.ElectoralTableData;
 import com.sa.elecciones.elections.application.model.PollingStationData;
 import com.sa.elecciones.elections.application.model.SeatReservationData;
 import com.sa.elecciones.elections.domain.ElectionState;
+import com.sa.elecciones.elections.domain.ElectoralTable;
 import com.sa.elecciones.elections.domain.SeatReservationState;
 import com.sa.elecciones.elections.features.reserveseat.application.port.out.ISeatReservationRepository;
 import java.util.Optional;
@@ -43,7 +44,7 @@ public class ReserveSeatUseCase {
     for (ElectoralTableData table : elections.findTablesByElectionIdAndMunicipalityCode(
         command.electionId(), command.municipalityCode())) {
       // La mesa pudo llenarse después de la consulta; en ese caso se prueba la siguiente.
-      if (elections.reserveAvailableSeat(command.electionId(), table.id())) {
+      if (takeSeat(table.id())) {
         reservations.save(new SeatReservationData(
             command.sagaId(), table.id(), SeatReservationState.RESERVADA));
         return new ReserveSeatResult(command.sagaId(), table);
@@ -64,8 +65,24 @@ public class ReserveSeatUseCase {
     Long tableId = previous.map(SeatReservationData::electoralTableId).orElse(null);
     reservations.save(new SeatReservationData(sagaId, tableId, SeatReservationState.LIBERADA));
     if (tableId != null) {
-      reservations.returnSeat(tableId);
+      returnSeat(tableId);
     }
+  }
+
+  private boolean takeSeat(Long tableId) {
+    ElectoralTable table = reservations.findTableForUpdate(tableId);
+    if (!table.hasAvailableSeats()) {
+      return false;
+    }
+    table.reserveSeat();
+    reservations.saveAvailableSeats(table);
+    return true;
+  }
+
+  private void returnSeat(Long tableId) {
+    ElectoralTable table = reservations.findTableForUpdate(tableId);
+    table.releaseSeat();
+    reservations.saveAvailableSeats(table);
   }
 
   private ReserveSeatResult repeat(SeatReservationData reservation, ReserveSeatCommand command) {

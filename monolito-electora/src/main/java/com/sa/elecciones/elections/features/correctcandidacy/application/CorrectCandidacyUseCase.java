@@ -8,20 +8,19 @@ import com.sa.elecciones.elections.application.model.CandidacyData;
 import com.sa.elecciones.elections.application.model.ElectionData;
 import com.sa.elecciones.elections.application.model.ReviewHistoryData;
 import com.sa.elecciones.elections.application.port.out.ICandidacyRepository;
-import com.sa.elecciones.elections.application.port.out.IFileStorage;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
-import com.sa.elecciones.elections.application.port.out.IReviewHistoryRepository;
+import com.sa.elecciones.elections.application.port.out.IFileStorage;
 import com.sa.elecciones.elections.application.port.out.IPollingStationRepository;
-import com.sa.elecciones.elections.domain.ElectionState;
-import com.sa.elecciones.elections.domain.PoliticalState;
+import com.sa.elecciones.elections.application.port.out.IReviewHistoryRepository;
+import com.sa.elecciones.elections.domain.Cui;
 import com.sa.elecciones.elections.domain.PublicOffice;
+import com.sa.elecciones.elections.domain.ReviewRequest;
 import com.sa.elecciones.integrations.renap.api.Citizen;
 import com.sa.elecciones.integrations.renap.api.IRenap;
 import com.sa.elecciones.territories.application.api.ITerritoryService;
 import com.sa.elecciones.users.application.api.IUserLookUp;
 import com.sa.elecciones.users.application.model.UserModel;
 import java.time.OffsetDateTime;
-import java.time.Period;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,16 +59,14 @@ public class CorrectCandidacyUseCase {
     if (!current.createdByUserId().equals(command.representativeId())) {
       throw new ElectionForbiddenException("Only the party representative can correct this candidacy");
     }
-    if (current.state() != PoliticalState.OBSERVADO) {
-      throw new ElectionConflictException("Only an OBSERVADO candidacy can be corrected");
-    }
     ElectionData election = electionRepository.findElectionByIdForUpdate(current.electionId())
         .orElseThrow(() -> new ElectionNotFoundException("Election not found"));
-    if (election.state() != ElectionState.CONFIGURACION
-        || !command.evaluationDate().isBefore(election.candidacyRegistrationDeadline())) {
-      throw new ElectionConflictException("Candidacy registration is closed");
-    }
-    validateCandidate(command, election);
+    ReviewRequest request = new ReviewRequest(current.state());
+    request.correct();
+    election.toDomain().requireCandidacyRegistrationOpen(command.evaluationDate());
+
+    Cui candidateCui = new Cui(command.candidateCui());
+    validateCandidate(command.representativeId(), candidateCui, election);
     if (command.publicOffice() == null) {
       throw new IllegalArgumentException("Public office is required");
     }
@@ -88,7 +85,7 @@ public class CorrectCandidacyUseCase {
         throw new ElectionConflictException("Municipality has no polling station for this election");
       }
     }
-    if (candidacyRepository.existsActiveCandidate(election.id(), command.candidateCui(), current.id())) {
+    if (candidacyRepository.existsActiveCandidate(election.id(), candidateCui.value(), current.id())) {
       throw new ElectionConflictException("Candidate already has an active candidacy in this election");
     }
     if (candidacyRepository.existsActiveOffice(election.id(), current.politicalPartyId(),
@@ -105,11 +102,11 @@ public class CorrectCandidacyUseCase {
       OffsetDateTime evaluationDate = command.evaluationDate();
       CandidacyData updated = new CandidacyData(current.id(), current.electionId(), current.electionCode(),
           current.politicalPartyId(), current.partyCode(), current.createdByUserId(),
-          command.candidateCui().trim(), command.publicOffice(), municipality, photoId, documentId,
-          PoliticalState.PENDIENTE, current.createdAt(), evaluationDate);
+          candidateCui.value(), command.publicOffice(), municipality, photoId, documentId,
+          request.getState(), current.createdAt(), evaluationDate);
       CandidacyData saved = candidacyRepository.saveCandidacy(updated);
       historyRepository.saveReviewHistory(new ReviewHistoryData(null, null, current.id(), current.state(),
-          PoliticalState.PENDIENTE, "Candidatura corregida por el representante",
+          request.getState(), "Candidatura corregida por el representante",
           command.representativeId(), evaluationDate));
       deleteQuietly(current.photoFileId());
       deleteQuietly(current.legalDocumentFileId());
@@ -121,24 +118,21 @@ public class CorrectCandidacyUseCase {
     }
   }
 
-  private void validateCandidate(CorrectCandidacyCommand command, ElectionData election) {
-    if (command.candidateCui() == null || !command.candidateCui().matches("\\d{13}")) {
-      throw new IllegalArgumentException("Candidate CUI must contain 13 digits");
-    }
-    ensureCandidateIsNotRepresentative(command.representativeId(), command.candidateCui());
-    Citizen citizen = renap.findCitizenByCui(command.candidateCui())
+  private void validateCandidate(Long representativeId, Cui candidateCui, ElectionData election) {
+    ensureCandidateIsNotRepresentative(representativeId, candidateCui);
+    Citizen citizen = renap.findCitizenByCui(candidateCui.value())
         .orElseThrow(() -> new ElectionConflictException("Candidate was not found in RENAP"));
-    if (!citizen.enabled() || citizen.birthDate() == null
-        || Period.between(citizen.birthDate(), election.startDate().toLocalDate()).getYears() < 18) {
-      throw new ElectionConflictException("Candidate must be enabled and at least 18 on election day");
+    if (!citizen.enabled() || citizen.birthDate() == null) {
+      throw new ElectionConflictException("Candidate is not enabled in RENAP");
     }
+    election.toDomain().requireCandidateOfLegalAge(citizen.birthDate());
   }
 
-  private void ensureCandidateIsNotRepresentative(Long representativeId, String candidateCui) {
+  private void ensureCandidateIsNotRepresentative(Long representativeId, Cui candidateCui) {
     String representativeCui = userLookUp.findById(representativeId)
         .map(UserModel::cui)
         .orElseThrow(() -> new ElectionNotFoundException("Representative account not found"));
-    if (representativeCui != null && representativeCui.trim().equals(candidateCui.trim())) {
+    if (representativeCui != null && representativeCui.trim().equals(candidateCui.value())) {
       throw new ElectionConflictException("The party representative cannot be its own candidate");
     }
   }

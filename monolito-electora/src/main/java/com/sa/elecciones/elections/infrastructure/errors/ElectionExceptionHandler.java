@@ -5,6 +5,7 @@ import com.sa.elecciones.elections.application.exception.ElectionForbiddenExcept
 import com.sa.elecciones.elections.application.exception.ElectionNotFoundException;
 import com.sa.elecciones.elections.application.exception.FileStorageUnavailableException;
 import com.sa.elecciones.elections.application.exception.StoredFileNotFoundException;
+import com.sa.elecciones.elections.domain.ElectionRuleException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import org.springframework.core.Ordered;
@@ -32,13 +33,17 @@ public class ElectionExceptionHandler {
     return respond(HttpStatus.FORBIDDEN, exception.getMessage(), request);
   }
 
-  @ExceptionHandler({ElectionConflictException.class, DataIntegrityViolationException.class,
-      ObjectOptimisticLockingFailureException.class})
+  @ExceptionHandler({ElectionConflictException.class, ElectionRuleException.class})
   public ResponseEntity<ProblemDetail> conflict(RuntimeException exception,
       HttpServletRequest request) {
-    String detail = exception instanceof ElectionConflictException
-        ? exception.getMessage() : "The request conflicts with current election data";
-    return respond(HttpStatus.CONFLICT, detail, request);
+    return respond(HttpStatus.CONFLICT, exception.getMessage(), request);
+  }
+
+  @ExceptionHandler({DataIntegrityViolationException.class,
+      ObjectOptimisticLockingFailureException.class})
+  public ResponseEntity<ProblemDetail> dataConflict(RuntimeException exception,
+      HttpServletRequest request) {
+    return respond(HttpStatus.CONFLICT, "The request conflicts with current election data", request);
   }
 
   @ExceptionHandler(FileStorageUnavailableException.class)

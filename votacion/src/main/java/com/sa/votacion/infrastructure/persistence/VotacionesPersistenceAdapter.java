@@ -1,9 +1,10 @@
 package com.sa.votacion.infrastructure.persistence;
 
-import com.sa.votacion.domain.PublicOffice;
 import com.sa.votacion.application.model.BallotSelectionCountData;
-import com.sa.votacion.application.model.BallotSelectionData;
 import com.sa.votacion.application.model.VoterParticipationData;
+import com.sa.votacion.domain.Ballot;
+import com.sa.votacion.domain.BallotSelection;
+import com.sa.votacion.domain.PublicOffice;
 import com.sa.votacion.feat.castvote.application.port.out.ICastVoteRepository;
 import com.sa.votacion.feat.closetally.application.port.out.ICloseAndTallyRepository;
 import com.sa.votacion.feat.consultparticipation.application.port.out.IConsultParticipationRepository;
@@ -38,9 +39,7 @@ public class VotacionesPersistenceAdapter implements ICastVoteRepository,
   @Override
   @Transactional
   public void saveParticipationAndAnonymousBallot(
-      VoterParticipationData participationData,
-      String municipalityCode,
-      List<BallotSelectionData> selectionData) {
+      VoterParticipationData participationData, Ballot ballot) {
     VoterParticipationJpaEntity participationEntity = new VoterParticipationJpaEntity();
     participationEntity.setElectionId(participationData.electionId());
     participationEntity.setUserId(participationData.userId());
@@ -48,17 +47,17 @@ public class VotacionesPersistenceAdapter implements ICastVoteRepository,
     participationEntity.setVotedAt(participationData.votedAt());
     participation.saveAndFlush(participationEntity);
 
-    BallotJpaEntity ballot = new BallotJpaEntity();
-    ballot.setElectionId(participationData.electionId());
-    ballot.setMunicipalityCode(municipalityCode);
-    for (BallotSelectionData selectionDataItem : selectionData) {
-      BallotSelectionJpaEntity selection = new BallotSelectionJpaEntity();
-      selection.setPublicOffice(selectionDataItem.publicOffice().name());
-      selection.setCandidacyId(selectionDataItem.candidacyId());
-      selection.setBlank(selectionDataItem.blank());
-      ballot.addSelection(selection);
+    BallotJpaEntity ballotEntity = new BallotJpaEntity();
+    ballotEntity.setElectionId(ballot.getElectionId());
+    ballotEntity.setMunicipalityCode(ballot.getMunicipalityCode());
+    for (BallotSelection selection : ballot.getSelections()) {
+      BallotSelectionJpaEntity selectionEntity = new BallotSelectionJpaEntity();
+      selectionEntity.setPublicOffice(selection.publicOffice().name());
+      selectionEntity.setCandidacyId(selection.candidacyId());
+      selectionEntity.setBlank(selection.blank());
+      ballotEntity.addSelection(selectionEntity);
     }
-    ballots.saveAndFlush(ballot);
+    ballots.saveAndFlush(ballotEntity);
   }
 
   @Override

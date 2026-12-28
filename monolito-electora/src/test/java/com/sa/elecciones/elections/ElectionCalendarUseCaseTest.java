@@ -8,9 +8,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.sa.elecciones.elections.application.exception.ElectionConflictException;
 import com.sa.elecciones.elections.application.model.ElectionData;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
+import com.sa.elecciones.elections.domain.ElectionRuleException;
 import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.elecciones.elections.features.createelection.application.CreateElectionCommand;
 import com.sa.elecciones.elections.features.createelection.application.CreateElectionUseCase;
@@ -95,7 +95,7 @@ class ElectionCalendarUseCaseTest {
     UpdateCalendarCommand command = new UpdateCalendarCommand(PARTY_DEADLINE, CANDIDACY_DEADLINE,
         VOTER_DEADLINE, ELECTION_START, ELECTION_END, EVALUATION_DATE);
 
-    assertThrows(ElectionConflictException.class,
+    assertThrows(ElectionRuleException.class,
         () -> updateElectionCalendarUseCase.execute(ELECTION_CODE, command));
 
     verify(electionRepository, never()).saveElection(any(ElectionData.class));

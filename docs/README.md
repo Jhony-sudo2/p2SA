@@ -47,6 +47,7 @@ Cada ADR contiene una sola decisión.
 | [0010](adr/0010-consumidores-idempotentes.md) | Registrar cada evento procesado |
 | [0011](adr/0011-cola-de-eventos-fallidos.md) | Apartar los eventos que fallan en una cola |
 | [0023](adr/0023-correo-del-destinatario.md) | Consultar el correo del destinatario al recibir el evento |
+| [0024](adr/0024-reglas-en-el-dominio.md) | Poner en el dominio las reglas con invariantes |
 
 ### Seguridad entre servicios
 | ADR | Decisión |

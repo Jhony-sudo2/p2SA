@@ -198,8 +198,8 @@ en todos los servicios. Reiniciar no duplica los datos.
 | Endpoints internos | `InternalEndpointsTest` (monolito) |
 | Reintentos de correo | `NotificationTest` y `NotificationDeliveryTest` (notificacion) |
 
-Las pruebas `*ApplicationTests` cargan el contexto completo y necesitan PostgreSQL, RabbitMQ y las variables de
-entorno.
+No hace falta configurar nada: las pruebas `*ApplicationTests` arrancan el servicio completo con un PostgreSQL
+temporal de Testcontainers. Requieren Docker; sin él se omiten y las demás se ejecutan igual.
 
 La colección de peticiones está en [`request/`](../request/README.md) y los pasos para mostrar los fallos, en
 [demostraciones.md](demostraciones.md).

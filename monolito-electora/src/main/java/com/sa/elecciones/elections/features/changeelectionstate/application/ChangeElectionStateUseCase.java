@@ -8,15 +8,19 @@ import com.sa.elecciones.elections.application.model.ElectionData;
 import com.sa.elecciones.elections.application.model.PollingStationData;
 import com.sa.elecciones.elections.application.port.out.IElectionChangeRepository;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
+import com.sa.elecciones.elections.domain.Election;
 import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.elecciones.elections.domain.PublicOffice;
+import com.sa.elecciones.elections.domain.SchedulingRequirements;
 import com.sa.elecciones.elections.features.changeelectionstate.application.port.out.IChangeElectionStateRepository;
 import com.sa.elecciones.elections.features.changeelectionstate.application.port.out.IElectionStateNotificationPort;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,42 +43,49 @@ public class ChangeElectionStateUseCase {
 
   @Transactional
   public ChangeElectionStateResult execute(ChangeElectionStateCommand command) {
-    ElectionData current = electionRepository.findElectionByCodeForUpdate(command.electionCode())
-        .orElseThrow(() -> new ElectionNotFoundException("Election not found"));
-    ElectionState next = nextState(current.state());
     OffsetDateTime evaluationDate = command.evaluationDate();
     if (evaluationDate == null) {
       throw new IllegalArgumentException("Evaluation date is required");
     }
-    if (current.state() == ElectionState.CONFIGURACION) {
-      require(!evaluationDate.isBefore(current.candidacyRegistrationDeadline()),
-          "Candidacy registration deadline has not passed");
-      require(changeRepository.hasApprovedPresidency(current.id()),
-          "At least one approved presidential candidacy is required");
-      require(changeRepository.hasAnyStation(current.id()), "At least one polling station is required");
-      require(changeRepository.everyStationHasTable(current.id()),
-          "Every polling station must have at least one electoral table");
-      for (PollingStationData station : changeRepository.findStationsByElectionId(current.id())) {
-        require(changeRepository.hasApprovedOffice(current.id(), PublicOffice.ALCALDIA,
-                station.municipalityCode()),
-            "An approved mayoral candidacy is required for municipality "
-                + station.municipalityCode());
-      }
-    } else if (current.state() == ElectionState.PROGRAMADA) {
-      require(!evaluationDate.isBefore(current.startDate()), "Election start time has not arrived");
-      require(evaluationDate.isBefore(current.endDate()), "Election end time has already passed");
-    } else if (current.state() == ElectionState.ABIERTA) {
-      require(!evaluationDate.isBefore(current.endDate()), "Election end time has not arrived");
-    }
-    ElectionData updated = new ElectionData(current.id(), current.code(), current.name(),
-        current.partyRegistrationDeadline(), current.candidacyRegistrationDeadline(),
-        current.voterRegistrationDeadline(), current.startDate(), current.endDate(),
-        current.createdAt(), evaluationDate, next);
-    ElectionData saved = electionRepository.saveElection(updated);
-    electionChangeRepository.saveElectionChange(new ElectionChangeData(null, current.id(), current.state(), next,
-        command.actorUserId(), evaluationDate));
+    Election election = electionRepository.findElectionByCodeForUpdate(command.electionCode())
+        .orElseThrow(() -> new ElectionNotFoundException("Election not found"))
+        .toDomain();
+    ElectionState previousState = election.getState();
+    moveToNextState(election, evaluationDate);
+
+    ElectionData saved = electionRepository.saveElection(ElectionData.from(election));
+    electionChangeRepository.saveElectionChange(new ElectionChangeData(null, election.getId(),
+        previousState, election.getState(), command.actorUserId(), evaluationDate));
     notifyNewState(saved, evaluationDate);
     return new ChangeElectionStateResult(saved);
+  }
+
+  /** Las condiciones de cada cambio están en Election. */
+  private void moveToNextState(Election election, OffsetDateTime evaluationDate) {
+    switch (election.getState()) {
+      case CONFIGURACION ->
+          election.schedule(findSchedulingRequirements(election.getId()), evaluationDate);
+      case PROGRAMADA -> election.open(evaluationDate);
+      case ABIERTA -> election.close(evaluationDate);
+      case CERRADA -> throw new ElectionConflictException(
+          "The election becomes PUBLICADA when the voting service publishes the final results");
+      case PUBLICADA -> throw new ElectionConflictException("A published election cannot change state");
+    }
+  }
+
+  private SchedulingRequirements findSchedulingRequirements(Long electionId) {
+    Set<String> municipalitiesWithoutMayor = new LinkedHashSet<>();
+    for (PollingStationData station : changeRepository.findStationsByElectionId(electionId)) {
+      if (!changeRepository.hasApprovedOffice(
+          electionId, PublicOffice.ALCALDIA, station.municipalityCode())) {
+        municipalitiesWithoutMayor.add(station.municipalityCode());
+      }
+    }
+    return new SchedulingRequirements(
+        changeRepository.hasApprovedPresidency(electionId),
+        changeRepository.hasAnyStation(electionId),
+        changeRepository.everyStationHasTable(electionId),
+        List.copyOf(municipalitiesWithoutMayor));
   }
 
   private void notifyNewState(ElectionData election, OffsetDateTime evaluationDate) {
@@ -97,30 +108,14 @@ public class ChangeElectionStateUseCase {
     List<BallotCandidacyData> ballotCandidacies = new ArrayList<>();
     for (CandidacyData candidacy : changeRepository.findApprovedCandidaciesByElectionId(electionId)) {
       String departmentCode = departmentsByMunicipality.get(candidacy.municipalityCode());
-      require(candidacy.publicOffice() == PublicOffice.PRESIDENCIA || departmentCode != null,
-          "Municipality " + candidacy.municipalityCode() + " has an approved mayoral candidacy"
-              + " but no polling station");
+      if (candidacy.publicOffice() == PublicOffice.ALCALDIA && departmentCode == null) {
+        throw new ElectionConflictException("Municipality " + candidacy.municipalityCode()
+            + " has an approved mayoral candidacy but no polling station");
+      }
       ballotCandidacies.add(new BallotCandidacyData(
           candidacy.id(), candidacy.partyCode(), candidacy.candidateCui(), candidacy.publicOffice(),
           candidacy.municipalityCode(), departmentCode, candidacy.photoFileId()));
     }
     return ballotCandidacies;
-  }
-
-  private ElectionState nextState(ElectionState current) {
-    return switch (current) {
-      case CONFIGURACION -> ElectionState.PROGRAMADA;
-      case PROGRAMADA -> ElectionState.ABIERTA;
-      case ABIERTA -> ElectionState.CERRADA;
-      case CERRADA -> throw new ElectionConflictException(
-          "The election becomes PUBLICADA when the voting service publishes the final results");
-      case PUBLICADA -> throw new ElectionConflictException("A published election cannot change state");
-    };
-  }
-
-  private void require(boolean condition, String message) {
-    if (!condition) {
-      throw new ElectionConflictException(message);
-    }
   }
 }

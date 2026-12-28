@@ -2,20 +2,21 @@ package com.sa.votacion.feat.castvote.application;
 
 import com.sa.votacion.application.exception.VotacionesConflictException;
 import com.sa.votacion.application.exception.VotacionesNotFoundException;
-import com.sa.votacion.application.model.BallotSelectionData;
 import com.sa.votacion.application.model.CandidacyData;
 import com.sa.votacion.application.model.ElectionData;
 import com.sa.votacion.application.model.RegisterElectoralData;
 import com.sa.votacion.application.model.VoterParticipationData;
 import com.sa.votacion.application.port.out.IElectionQueryRepository;
 import com.sa.votacion.application.port.out.IRegistrationQueryRepository;
+import com.sa.votacion.domain.Ballot;
+import com.sa.votacion.domain.BallotCandidacy;
+import com.sa.votacion.domain.BallotSelection;
 import com.sa.votacion.domain.ElectionState;
 import com.sa.votacion.domain.PublicOffice;
 import com.sa.votacion.feat.castvote.application.port.out.ICastVoteRepository;
-import java.util.EnumMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,64 +60,43 @@ public class CastVoteUseCase {
       throw new VotacionesConflictException("The voter has already voted in this election");
     }
 
-    Map<PublicOffice, BallotSelectionData> selections = validateSelections(
-        command.selections(), registration, election.id());
+    Ballot ballot = Ballot.cast(
+        election.id(),
+        registration.municipalityCode(),
+        toSelections(command.selections()),
+        findApprovedCandidacies(election.id()));
     VoterParticipationData participation = new VoterParticipationData(
         election.id(), command.userId(), registration.electoralTableId(), command.evaluationDate());
-    voteRepository.saveParticipationAndAnonymousBallot(
-        participation, registration.municipalityCode(), List.copyOf(selections.values()));
+    voteRepository.saveParticipationAndAnonymousBallot(participation, ballot);
     return new CastVoteResult(election.id(), command.evaluationDate(), true);
   }
 
-  private Map<PublicOffice, BallotSelectionData> validateSelections(
-      List<VoteSelectionCommand> requestedSelections,
-      RegisterElectoralData registration,
-      Long electionId) {
-    if (requestedSelections.size() != PublicOffice.values().length) {
-      throw new IllegalArgumentException("Exactly one selection for each public office is required");
-    }
-    Map<PublicOffice, BallotSelectionData> selections = new EnumMap<>(PublicOffice.class);
-    List<CandidacyData> candidacies = electionRepository.findApprovedCandidaciesByElectionId(electionId);
+  private List<BallotSelection> toSelections(List<VoteSelectionCommand> requestedSelections) {
+    List<BallotSelection> selections = new ArrayList<>();
     for (VoteSelectionCommand requested : requestedSelections) {
       if (requested == null || requested.publicOffice() == null || requested.blank() == null) {
         throw new IllegalArgumentException("Every selection requires a public office and blank flag");
       }
-      PublicOffice office;
-      try {
-        office = PublicOffice.valueOf(requested.publicOffice().trim().toUpperCase(Locale.ROOT));
-      } catch (IllegalArgumentException exception) {
-        throw new IllegalArgumentException("Public office must be PRESIDENCIA or ALCALDIA");
-      }
-      if (selections.containsKey(office)) {
-        throw new IllegalArgumentException("Only one selection per public office is allowed");
-      }
-      if (requested.blank()) {
-        if (requested.candidacyId() != null) {
-          throw new IllegalArgumentException("A blank vote cannot include a candidacy");
-        }
-      } else {
-        if (requested.candidacyId() == null) {
-          throw new IllegalArgumentException("A candidacy is required for a non-blank vote");
-        }
-        CandidacyData candidacy = candidacies.stream()
-            .filter(candidate -> candidate.id().equals(requested.candidacyId()))
-            .findFirst()
-            .orElseThrow(() -> new VotacionesConflictException(
-                "Selected candidacy is not approved for this election"));
-        if (candidacy.publicOffice() != office) {
-          throw new VotacionesConflictException("Selected candidacy belongs to another public office");
-        }
-        if (office == PublicOffice.ALCALDIA
-            && !registration.municipalityCode().equals(candidacy.municipalityCode())) {
-          throw new VotacionesConflictException("Selected mayoral candidacy is outside the voter's municipality");
-        }
-      }
-      selections.put(office, new BallotSelectionData(office, requested.candidacyId(), requested.blank()));
-    }
-    if (!selections.containsKey(PublicOffice.PRESIDENCIA)
-        || !selections.containsKey(PublicOffice.ALCALDIA)) {
-      throw new IllegalArgumentException("A selection for PRESIDENCIA and ALCALDIA is required");
+      selections.add(new BallotSelection(
+          toPublicOffice(requested.publicOffice()), requested.candidacyId(), requested.blank()));
     }
     return selections;
+  }
+
+  private PublicOffice toPublicOffice(String publicOffice) {
+    try {
+      return PublicOffice.valueOf(publicOffice.trim().toUpperCase(Locale.ROOT));
+    } catch (IllegalArgumentException exception) {
+      throw new IllegalArgumentException("Public office must be PRESIDENCIA or ALCALDIA");
+    }
+  }
+
+  private List<BallotCandidacy> findApprovedCandidacies(Long electionId) {
+    List<BallotCandidacy> candidacies = new ArrayList<>();
+    for (CandidacyData candidacy : electionRepository.findApprovedCandidaciesByElectionId(electionId)) {
+      candidacies.add(new BallotCandidacy(
+          candidacy.id(), candidacy.publicOffice(), candidacy.municipalityCode()));
+    }
+    return candidacies;
   }
 }

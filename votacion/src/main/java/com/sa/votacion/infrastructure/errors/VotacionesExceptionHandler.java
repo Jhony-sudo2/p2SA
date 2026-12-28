@@ -4,6 +4,7 @@ import com.sa.votacion.application.exception.ServiceUnavailableException;
 import com.sa.votacion.application.exception.VotacionesConflictException;
 import com.sa.votacion.application.exception.VotacionesForbiddenException;
 import com.sa.votacion.application.exception.VotacionesNotFoundException;
+import com.sa.votacion.domain.BallotRejectedException;
 import com.transportes.common_security.exceptions.InvalidUserException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
@@ -33,6 +34,12 @@ public class VotacionesExceptionHandler {
   @ExceptionHandler(VotacionesConflictException.class)
   public ResponseEntity<ProblemDetail> conflict(
       VotacionesConflictException exception, HttpServletRequest request) {
+    return respond(HttpStatus.CONFLICT, exception.getMessage(), request);
+  }
+
+  @ExceptionHandler(BallotRejectedException.class)
+  public ResponseEntity<ProblemDetail> ballotRejected(
+      BallotRejectedException exception, HttpServletRequest request) {
     return respond(HttpStatus.CONFLICT, exception.getMessage(), request);
   }
 

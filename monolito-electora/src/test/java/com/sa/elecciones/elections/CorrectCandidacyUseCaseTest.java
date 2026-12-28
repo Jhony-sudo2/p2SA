@@ -19,6 +19,7 @@ import com.sa.elecciones.elections.application.port.out.IElectionRepository;
 import com.sa.elecciones.elections.application.port.out.IFileStorage;
 import com.sa.elecciones.elections.application.port.out.IPollingStationRepository;
 import com.sa.elecciones.elections.application.port.out.IReviewHistoryRepository;
+import com.sa.elecciones.elections.domain.ElectionRuleException;
 import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.elecciones.elections.domain.PoliticalState;
 import com.sa.elecciones.elections.domain.PublicOffice;
@@ -107,7 +108,7 @@ class CorrectCandidacyUseCaseTest {
     CorrectCandidacyCommand command = new CorrectCandidacyCommand(20L, 7L, CANDIDATE_CUI,
         PublicOffice.PRESIDENCIA, null, png(), pdf(), CANDIDACY_DEADLINE);
 
-    assertThrows(com.sa.elecciones.elections.application.exception.ElectionConflictException.class,
+    assertThrows(ElectionRuleException.class,
         () -> useCase.execute(command));
 
     verify(renap, never()).findCitizenByCui(anyString());

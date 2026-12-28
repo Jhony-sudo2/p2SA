@@ -8,6 +8,7 @@ import com.sa.elecciones.elections.application.exception.ElectionConflictExcepti
 import com.sa.elecciones.elections.application.exception.ElectionForbiddenException;
 import com.sa.elecciones.elections.application.exception.ElectionNotFoundException;
 import com.sa.elecciones.elections.application.exception.FileStorageUnavailableException;
+import com.sa.elecciones.elections.domain.ElectionRuleException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,11 +40,13 @@ class ElectionExceptionHandlerTest {
   void mapsDomainAndPersistenceConflicts() {
     assertProblem(handler.conflict(new ElectionConflictException("Election is closed"), request),
         HttpStatus.CONFLICT, "Election is closed");
-    assertProblem(handler.conflict(new DataIntegrityViolationException("duplicate"), request),
+    assertProblem(handler.conflict(new ElectionRuleException("Not yet"), request),
+        HttpStatus.CONFLICT, "Not yet");
+    assertProblem(handler.dataConflict(new DataIntegrityViolationException("duplicate"), request),
         HttpStatus.CONFLICT, "The request conflicts with current election data");
     ObjectOptimisticLockingFailureException optimisticFailure =
         mock(ObjectOptimisticLockingFailureException.class);
-    assertProblem(handler.conflict(optimisticFailure, request), HttpStatus.CONFLICT,
+    assertProblem(handler.dataConflict(optimisticFailure, request), HttpStatus.CONFLICT,
         "The request conflicts with current election data");
   }
 

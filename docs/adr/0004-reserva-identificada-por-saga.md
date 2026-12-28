@@ -31,7 +31,8 @@ El monolito guarda cada reserva en `elections.seat_reservation`, con `saga_id` c
 | Liberar otra vez | No hace nada |
 | Liberar sin reserva previa | Guarda `LIBERADA`, y así rechaza una reserva que llegue tarde |
 
-La capacidad se sigue protegiendo con el `UPDATE` condicional del Proyecto 1 (`capacity > 0`).
+La capacidad la protege `ElectoralTable` en el dominio (`reserveSeat` y `releaseSeat`). La fila de la mesa se
+bloquea mientras se cambia, para que dos SAGA no tomen el último lugar.
 
 ## Consecuencias
 

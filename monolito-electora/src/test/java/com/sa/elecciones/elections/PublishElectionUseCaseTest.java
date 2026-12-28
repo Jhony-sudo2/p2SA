@@ -9,12 +9,12 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.sa.elecciones.elections.application.exception.ElectionConflictException;
 import com.sa.elecciones.elections.application.model.ElectionChangeData;
 import com.sa.elecciones.elections.application.model.ElectionData;
 import com.sa.elecciones.elections.application.port.out.IElectionChangeRepository;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
 import com.sa.elecciones.elections.application.port.out.IProcessedEventRepository;
+import com.sa.elecciones.elections.domain.ElectionRuleException;
 import com.sa.elecciones.elections.domain.ElectionState;
 import com.sa.elecciones.elections.features.publishelection.application.PublishElectionCommand;
 import com.sa.elecciones.elections.features.publishelection.application.PublishElectionUseCase;
@@ -75,7 +75,7 @@ class PublishElectionUseCaseTest {
     when(processedEventRepository.registerIfNew(COMMAND.eventId())).thenReturn(true);
     givenElection(ElectionState.ABIERTA);
 
-    assertThrows(ElectionConflictException.class, () -> useCase.execute(COMMAND));
+    assertThrows(ElectionRuleException.class, () -> useCase.execute(COMMAND));
 
     verify(electionRepository, never()).saveElection(any(ElectionData.class));
   }
