@@ -3,10 +3,9 @@ package com.sa.notificacion.features.sendnotification.application;
 import com.sa.notificacion.application.api.INotificationService;
 import com.sa.notificacion.application.api.NotificationRequest;
 import com.sa.notificacion.application.delivery.NotificationDelivery;
-import com.sa.notificacion.application.model.NewNotificationData;
-import com.sa.notificacion.application.model.NotificationContent;
-import com.sa.notificacion.application.model.NotificationRecordData;
 import com.sa.notificacion.application.port.out.INotificationRepository;
+import com.sa.notificacion.domain.Notification;
+import com.sa.notificacion.domain.NotificationContent;
 import com.sa.notificacion.features.sendnotification.application.port.out.IRecipientDirectory;
 import java.time.Duration;
 import java.time.OffsetDateTime;
@@ -58,16 +57,18 @@ public class SendNotificationUseCase implements INotificationService {
     if (relatedId == null || relatedId.isBlank()) {
       throw new IllegalArgumentException("Notification transaction identifier is required");
     }
-    Optional<NotificationRecordData> notification = notificationRepository.createPending(
-        new NewNotificationData(
-            request.eventId(),
+    OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+    Optional<Notification> notification = notificationRepository.createPending(
+        request.eventId(),
+        Notification.pending(
             request.recipientUserId(),
             recipientEmail,
             relatedType,
             relatedId,
             request.template(),
             content,
-            OffsetDateTime.now(ZoneOffset.UTC).plus(FIRST_ATTEMPT_TIMEOUT)));
+            now,
+            now.plus(FIRST_ATTEMPT_TIMEOUT)));
     if (notification.isEmpty()) {
       LOGGER.info("Duplicate event ignored event={}", request.eventId());
       return;

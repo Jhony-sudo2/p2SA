@@ -2,7 +2,6 @@ package com.sa.notificacion.features.sendnotification.events;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -12,13 +11,12 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.sa.notificacion.application.delivery.NotificationDelivery;
-import com.sa.notificacion.application.model.NewNotificationData;
-import com.sa.notificacion.application.model.NotificationRecordData;
-import com.sa.notificacion.application.model.NotificationStatus;
 import com.sa.notificacion.application.port.out.IEmailSender;
 import com.sa.notificacion.application.port.out.INotificationRepository;
 import com.sa.notificacion.features.sendnotification.application.SendNotificationUseCase;
 import com.sa.notificacion.features.sendnotification.application.port.out.IRecipientDirectory;
+import com.sa.notificacion.domain.Notification;
+import com.sa.notificacion.domain.NotificationStatus;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
@@ -40,14 +38,10 @@ class EmpadronamientoConfirmadoListenerTest {
   void setUp() {
     Set<UUID> processed = new HashSet<>();
     when(recipients.findEmailByUserId(7L)).thenReturn("ana@example.com");
-    when(repository.createPending(any())).thenAnswer(call -> {
-      NewNotificationData notification = call.getArgument(0);
-      if (!processed.add(notification.eventId())) {
-        return Optional.empty();
-      }
-      return Optional.of(new NotificationRecordData(1L, 7L, notification.recipientEmail(),
-          notification.relatedType(), notification.relatedId(), notification.template(),
-          notification.content(), NotificationStatus.PENDIENTE, 0, OffsetDateTime.now(), null, null));
+    when(repository.createPending(any(), any())).thenAnswer(call -> {
+      UUID eventId = call.getArgument(0);
+      Notification notification = call.getArgument(1);
+      return processed.add(eventId) ? Optional.of(notification) : Optional.empty();
     });
   }
 
@@ -57,7 +51,8 @@ class EmpadronamientoConfirmadoListenerTest {
 
     verify(emails).send(eq("ana@example.com"), any(), argThat(body -> body.contains("CENTRO-1")
         && body.contains("MESA-1") && body.contains("10/05/2027")));
-    verify(repository).recordAttempt(eq(1L), eq(NotificationStatus.ENVIADA), eq(1), any(), any(), any());
+    verify(repository).saveAttempt(argThat(notification ->
+        notification.getStatus() == NotificationStatus.ENVIADA && notification.getAttempts() == 1));
   }
 
   @Test
@@ -68,7 +63,7 @@ class EmpadronamientoConfirmadoListenerTest {
     listener.handle(event);
 
     verify(emails, times(1)).send(any(), any(), any());
-    verify(repository, times(1)).recordAttempt(any(), any(), anyInt(), any(), any(), any());
+    verify(repository, times(1)).saveAttempt(any());
   }
 
   @Test

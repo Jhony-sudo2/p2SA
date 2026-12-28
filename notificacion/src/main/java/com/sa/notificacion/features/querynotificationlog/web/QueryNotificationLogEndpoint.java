@@ -1,6 +1,6 @@
 package com.sa.notificacion.features.querynotificationlog.web;
 
-import com.sa.notificacion.application.model.NotificationStatus;
+import com.sa.notificacion.domain.NotificationStatus;
 import com.sa.notificacion.features.querynotificationlog.application.QueryNotificationLogUseCase;
 import com.transportes.common_security.decorators.RequireRole;
 

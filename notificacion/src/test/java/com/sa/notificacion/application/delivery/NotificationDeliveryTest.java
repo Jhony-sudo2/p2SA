@@ -2,21 +2,18 @@ package com.sa.notificacion.application.delivery;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-import com.sa.notificacion.application.model.NotificationContent;
-import com.sa.notificacion.application.model.NotificationRecordData;
-import com.sa.notificacion.application.model.NotificationStatus;
 import com.sa.notificacion.application.port.out.IEmailSender;
 import com.sa.notificacion.application.port.out.INotificationRepository;
+import com.sa.notificacion.domain.Notification;
+import com.sa.notificacion.domain.NotificationContent;
+import com.sa.notificacion.domain.NotificationStatus;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 class NotificationDeliveryTest {
   private static final int MAX_ATTEMPTS = 5;
@@ -27,51 +24,49 @@ class NotificationDeliveryTest {
       emailSender, repository, MAX_ATTEMPTS, Duration.ofSeconds(30), Duration.ofMinutes(1));
 
   @Test
-  void aRetryThatWorksLeavesTheNotificationSent() {
-    delivery.deliver(notificationWithAttempts(2));
+  void aRetryThatWorksIsSavedAsSent() {
+    Notification notification = notificationWithAttempts(2);
+
+    delivery.deliver(notification);
 
     verify(emailSender).send("ana@example.com", "Asunto", "Contenido");
-    verify(repository).recordAttempt(
-        eq(1L), eq(NotificationStatus.ENVIADA), eq(3), any(), isNull(), isNull());
+    verify(repository).saveAttempt(notification);
+    assertEquals(NotificationStatus.ENVIADA, notification.getStatus());
+    assertEquals(3, notification.getAttempts());
   }
 
   @Test
-  void theWaitDoublesAfterEachFailureUpToTheMaximum() {
+  void aFailureIsSavedWithItsReasonAndTheNextAttempt() {
     givenTheEmailFails();
+    Notification notification = notificationWithAttempts(0);
 
-    assertEquals(Duration.ofSeconds(30), waitAfterFailingWithAttempts(0));
-    assertEquals(Duration.ofSeconds(60), waitAfterFailingWithAttempts(1));
-    assertEquals(Duration.ofSeconds(60), waitAfterFailingWithAttempts(2));
+    delivery.deliver(notification);
+
+    verify(repository).saveAttempt(notification);
+    assertEquals(NotificationStatus.PENDIENTE, notification.getStatus());
+    assertEquals("IllegalStateException", notification.getFailureSummary());
+    assertEquals(notification.getLastAttemptAt().plusSeconds(30), notification.getNextAttemptAt());
   }
 
   @Test
-  void theLastFailureLeavesTheNotificationFailed() {
+  void theLastFailureIsSavedAsFailed() {
     givenTheEmailFails();
+    Notification notification = notificationWithAttempts(MAX_ATTEMPTS - 1);
 
-    delivery.deliver(notificationWithAttempts(MAX_ATTEMPTS - 1));
+    delivery.deliver(notification);
 
-    verify(repository).recordAttempt(eq(1L), eq(NotificationStatus.FALLIDA), eq(MAX_ATTEMPTS),
-        any(), isNull(), eq("IllegalStateException"));
+    verify(repository).saveAttempt(notification);
+    assertEquals(NotificationStatus.FALLIDA, notification.getStatus());
+    assertEquals(MAX_ATTEMPTS, notification.getAttempts());
   }
 
   private void givenTheEmailFails() {
     doThrow(new IllegalStateException("smtp")).when(emailSender).send(any(), any(), any());
   }
 
-  private Duration waitAfterFailingWithAttempts(int previousAttempts) {
-    ArgumentCaptor<OffsetDateTime> attemptedAt = ArgumentCaptor.forClass(OffsetDateTime.class);
-    ArgumentCaptor<OffsetDateTime> nextAttemptAt = ArgumentCaptor.forClass(OffsetDateTime.class);
-
-    delivery.deliver(notificationWithAttempts(previousAttempts));
-
-    verify(repository).recordAttempt(eq(1L), eq(NotificationStatus.PENDIENTE),
-        eq(previousAttempts + 1), attemptedAt.capture(), nextAttemptAt.capture(), any());
-    return Duration.between(attemptedAt.getValue(), nextAttemptAt.getValue());
-  }
-
-  private static NotificationRecordData notificationWithAttempts(int attempts) {
-    return new NotificationRecordData(1L, 7L, "ana@example.com", "PARTY", "10", "TEMPLATE",
+  private static Notification notificationWithAttempts(int attempts) {
+    return new Notification(1L, 7L, "ana@example.com", "PARTY", "10", "TEMPLATE",
         new NotificationContent("Asunto", "Contenido"), NotificationStatus.PENDIENTE, attempts,
-        OffsetDateTime.now(), null, null);
+        OffsetDateTime.now(), null, OffsetDateTime.now(), null);
   }
 }

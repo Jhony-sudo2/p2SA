@@ -196,7 +196,7 @@ en todos los servicios. Reiniciar no duplica los datos.
 | Recuperación del circuito | `ResilienceTest.closesTheCircuitWhenTheServiceRecovers` (votacion) |
 | Límite de llamadas simultáneas | `ResilienceTest.rejectsTheCallWithoutSendingItWhenTheLimitIsReached` (empadronamiento) |
 | Endpoints internos | `InternalEndpointsTest` (monolito) |
-| Reintentos de correo | `NotificationDeliveryTest` (notificacion) |
+| Reintentos de correo | `NotificationTest` y `NotificationDeliveryTest` (notificacion) |
 
 Las pruebas `*ApplicationTests` cargan el contexto completo y necesitan PostgreSQL, RabbitMQ y las variables de
 entorno.

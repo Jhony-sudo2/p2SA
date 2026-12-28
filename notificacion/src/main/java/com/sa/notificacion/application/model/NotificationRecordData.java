@@ -1,5 +1,7 @@
 package com.sa.notificacion.application.model;
 
+import com.sa.notificacion.domain.NotificationContent;
+import com.sa.notificacion.domain.NotificationStatus;
 import java.time.OffsetDateTime;
 
 public record NotificationRecordData(

@@ -1,4 +1,4 @@
-package com.sa.notificacion.application.model;
+package com.sa.notificacion.domain;
 
 public enum NotificationStatus {
   PENDIENTE,

@@ -1,7 +1,7 @@
 package com.sa.notificacion.features.sendnotification.application;
 
 import com.sa.notificacion.application.api.NotificationRequest;
-import com.sa.notificacion.application.model.NotificationContent;
+import com.sa.notificacion.domain.NotificationContent;
 import java.util.Map;
 
 public final class NotificationTemplateRenderer {

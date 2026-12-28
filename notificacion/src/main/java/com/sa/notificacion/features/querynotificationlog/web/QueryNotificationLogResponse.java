@@ -1,6 +1,6 @@
 package com.sa.notificacion.features.querynotificationlog.web;
 
-import com.sa.notificacion.application.model.NotificationStatus;
+import com.sa.notificacion.domain.NotificationStatus;
 import java.time.OffsetDateTime;
 import java.util.List;
 

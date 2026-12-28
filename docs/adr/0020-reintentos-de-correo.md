@@ -28,7 +28,7 @@ se guarda la fecha del próximo intento y una **tarea programada** lo retoma.
 | Espera máxima | 10 min | `NOTIFICATION_RETRY_MAX_INTERVAL` |
 | Frecuencia de revisión | 10 s | `NOTIFICATION_RETRY_CHECK_INTERVAL` |
 
-La regla está en `NotificationDelivery` (`recordFailure` y `waitAfter`).
+La regla está en el dominio: `Notification` (`sent` y `failed`) y `RetryPolicy` (`waitAfter`).
 
 ## Consecuencias
 

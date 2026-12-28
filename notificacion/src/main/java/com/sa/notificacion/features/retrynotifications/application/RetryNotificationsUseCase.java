@@ -1,8 +1,8 @@
 package com.sa.notificacion.features.retrynotifications.application;
 
 import com.sa.notificacion.application.delivery.NotificationDelivery;
-import com.sa.notificacion.application.model.NotificationRecordData;
 import com.sa.notificacion.application.port.out.INotificationRepository;
+import com.sa.notificacion.domain.Notification;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -26,14 +26,14 @@ public class RetryNotificationsUseCase {
 
   public void execute() {
     OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-    List<NotificationRecordData> pendingNotifications =
+    List<Notification> pendingNotifications =
         notificationRepository.findPendingToRetry(now, BATCH_SIZE);
-    for (NotificationRecordData notification : pendingNotifications) {
+    for (Notification notification : pendingNotifications) {
       try {
         notificationDelivery.deliver(notification);
       } catch (RuntimeException exception) {
         // Un problema con una notificación no debe impedir el reintento de las demás.
-        LOGGER.error("Could not record the retry of notification {}", notification.id(), exception);
+        LOGGER.error("Could not record the retry of notification {}", notification.getId(), exception);
       }
     }
   }

@@ -1,9 +1,9 @@
 package com.sa.notificacion.application.delivery;
 
-import com.sa.notificacion.application.model.NotificationRecordData;
-import com.sa.notificacion.application.model.NotificationStatus;
 import com.sa.notificacion.application.port.out.IEmailSender;
 import com.sa.notificacion.application.port.out.INotificationRepository;
+import com.sa.notificacion.domain.Notification;
+import com.sa.notificacion.domain.RetryPolicy;
 import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -19,9 +19,7 @@ public class NotificationDelivery {
 
   private final IEmailSender emailSender;
   private final INotificationRepository notificationRepository;
-  private final int maxAttempts;
-  private final Duration initialInterval;
-  private final Duration maxInterval;
+  private final RetryPolicy retryPolicy;
 
   public NotificationDelivery(
       IEmailSender emailSender,
@@ -31,53 +29,29 @@ public class NotificationDelivery {
       @Value("${notifications.retry.max-interval}") Duration maxInterval) {
     this.emailSender = emailSender;
     this.notificationRepository = notificationRepository;
-    this.maxAttempts = maxAttempts;
-    this.initialInterval = initialInterval;
-    this.maxInterval = maxInterval;
+    this.retryPolicy = new RetryPolicy(maxAttempts, initialInterval, maxInterval);
   }
 
-  public void deliver(NotificationRecordData notification) {
-    int attempts = notification.attempts() + 1;
+  public void deliver(Notification notification) {
     try {
       emailSender.send(
-          notification.recipientEmail(),
-          notification.content().subject(),
-          notification.content().body());
+          notification.getRecipientEmail(),
+          notification.getContent().subject(),
+          notification.getContent().body());
     } catch (RuntimeException exception) {
-      recordFailure(notification, attempts, exception);
+      recordFailure(notification, exception);
       return;
     }
-    notificationRepository.recordAttempt(
-        notification.id(), NotificationStatus.ENVIADA, attempts, now(), null, null);
+    notification.sent(now());
+    notificationRepository.saveAttempt(notification);
   }
 
-  private void recordFailure(
-      NotificationRecordData notification, int attempts, RuntimeException exception) {
+  private void recordFailure(Notification notification, RuntimeException exception) {
     String failureSummary = exception.getClass().getSimpleName();
+    notification.failed(now(), failureSummary, retryPolicy);
     LOGGER.warn("Notification {} failed on attempt {} of {} with {}",
-        notification.id(), attempts, maxAttempts, failureSummary);
-
-    OffsetDateTime attemptedAt = now();
-    if (attempts >= maxAttempts) {
-      notificationRepository.recordAttempt(notification.id(), NotificationStatus.FALLIDA,
-          attempts, attemptedAt, null, failureSummary);
-      return;
-    }
-    OffsetDateTime nextAttemptAt = attemptedAt.plus(waitAfter(attempts));
-    notificationRepository.recordAttempt(notification.id(), NotificationStatus.PENDIENTE,
-        attempts, attemptedAt, nextAttemptAt, failureSummary);
-  }
-
-  /** La espera se duplica después de cada intento, hasta el máximo configurado. */
-  private Duration waitAfter(int attempts) {
-    Duration wait = initialInterval;
-    for (int attempt = 1; attempt < attempts; attempt++) {
-      wait = wait.multipliedBy(2);
-      if (wait.compareTo(maxInterval) >= 0) {
-        return maxInterval;
-      }
-    }
-    return wait;
+        notification.getId(), notification.getAttempts(), retryPolicy.maxAttempts(), failureSummary);
+    notificationRepository.saveAttempt(notification);
   }
 
   private OffsetDateTime now() {

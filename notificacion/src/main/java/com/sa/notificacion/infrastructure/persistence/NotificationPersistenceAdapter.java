@@ -1,15 +1,15 @@
 package com.sa.notificacion.infrastructure.persistence;
 
-import com.sa.notificacion.application.model.NewNotificationData;
-import com.sa.notificacion.application.model.NotificationContent;
 import com.sa.notificacion.application.model.NotificationLogPage;
 import com.sa.notificacion.application.model.NotificationRecordData;
-import com.sa.notificacion.application.model.NotificationStatus;
 import com.sa.notificacion.application.port.out.INotificationRepository;
+import com.sa.notificacion.domain.Notification;
+import com.sa.notificacion.domain.NotificationContent;
+import com.sa.notificacion.domain.NotificationStatus;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -28,52 +28,46 @@ public class NotificationPersistenceAdapter implements INotificationRepository {
 
   @Override
   @Transactional(propagation = Propagation.REQUIRES_NEW)
-  public Optional<NotificationRecordData> createPending(NewNotificationData notification) {
-    if (repository.registerEvent(notification.eventId()) == 0) {
+  public Optional<Notification> createPending(UUID eventId, Notification notification) {
+    if (repository.registerEvent(eventId) == 0) {
       return Optional.empty();
     }
     NotificationEntity entity = new NotificationEntity();
-    entity.setRecipientUserId(notification.recipientUserId());
-    entity.setRecipientEmail(notification.recipientEmail());
-    entity.setRelatedType(notification.relatedType());
-    entity.setRelatedId(notification.relatedId());
-    entity.setTemplate(notification.template());
-    entity.setSubject(notification.content().subject());
-    entity.setBody(notification.content().body());
-    entity.setStatus(NotificationStatus.PENDIENTE);
-    entity.setAttempts(0);
-    entity.setCreatedAt(OffsetDateTime.now(ZoneOffset.UTC));
-    entity.setNextAttemptAt(notification.nextAttemptAt());
-    return Optional.of(toData(repository.saveAndFlush(entity)));
+    entity.setRecipientUserId(notification.getRecipientUserId());
+    entity.setRecipientEmail(notification.getRecipientEmail());
+    entity.setRelatedType(notification.getRelatedType());
+    entity.setRelatedId(notification.getRelatedId());
+    entity.setTemplate(notification.getTemplate());
+    entity.setSubject(notification.getContent().subject());
+    entity.setBody(notification.getContent().body());
+    entity.setStatus(notification.getStatus());
+    entity.setAttempts(notification.getAttempts());
+    entity.setCreatedAt(notification.getCreatedAt());
+    entity.setNextAttemptAt(notification.getNextAttemptAt());
+    return Optional.of(toDomain(repository.saveAndFlush(entity)));
   }
 
   @Override
   @Transactional(readOnly = true)
-  public List<NotificationRecordData> findPendingToRetry(OffsetDateTime now, int limit) {
+  public List<Notification> findPendingToRetry(OffsetDateTime now, int limit) {
     return repository.findByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(
             NotificationStatus.PENDIENTE, now, Limit.of(limit))
         .stream()
-        .map(this::toData)
+        .map(this::toDomain)
         .toList();
   }
 
   @Override
   @Transactional(propagation = Propagation.REQUIRES_NEW)
-  public NotificationRecordData recordAttempt(
-      Long notificationId,
-      NotificationStatus status,
-      int attempts,
-      OffsetDateTime attemptedAt,
-      OffsetDateTime nextAttemptAt,
-      String failureSummary) {
-    NotificationEntity entity = repository.findById(notificationId)
+  public void saveAttempt(Notification notification) {
+    NotificationEntity entity = repository.findById(notification.getId())
         .orElseThrow(() -> new IllegalStateException("Notification record was not found"));
-    entity.setStatus(status);
-    entity.setAttempts(attempts);
-    entity.setLastAttemptAt(attemptedAt);
-    entity.setNextAttemptAt(nextAttemptAt);
-    entity.setFailureSummary(failureSummary);
-    return toData(repository.saveAndFlush(entity));
+    entity.setStatus(notification.getStatus());
+    entity.setAttempts(notification.getAttempts());
+    entity.setLastAttemptAt(notification.getLastAttemptAt());
+    entity.setNextAttemptAt(notification.getNextAttemptAt());
+    entity.setFailureSummary(notification.getFailureSummary());
+    repository.saveAndFlush(entity);
   }
 
   @Override
@@ -86,6 +80,23 @@ public class NotificationPersistenceAdapter implements INotificationRepository {
         .map(this::toData)
         .toList();
     return new NotificationLogPage(content, page, size, notifications.getTotalElements());
+  }
+
+  private Notification toDomain(NotificationEntity entity) {
+    return new Notification(
+        entity.getId(),
+        entity.getRecipientUserId(),
+        entity.getRecipientEmail(),
+        entity.getRelatedType(),
+        entity.getRelatedId(),
+        entity.getTemplate(),
+        new NotificationContent(entity.getSubject(), entity.getBody()),
+        entity.getStatus(),
+        entity.getAttempts(),
+        entity.getCreatedAt(),
+        entity.getLastAttemptAt(),
+        entity.getNextAttemptAt(),
+        entity.getFailureSummary());
   }
 
   private NotificationRecordData toData(NotificationEntity entity) {

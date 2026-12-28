@@ -1,12 +1,12 @@
 package com.sa.notificacion.application.port.out;
 
-import com.sa.notificacion.application.model.NewNotificationData;
 import com.sa.notificacion.application.model.NotificationLogPage;
-import com.sa.notificacion.application.model.NotificationRecordData;
-import com.sa.notificacion.application.model.NotificationStatus;
+import com.sa.notificacion.domain.Notification;
+import com.sa.notificacion.domain.NotificationStatus;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface INotificationRepository {
   /**
@@ -14,19 +14,13 @@ public interface INotificationRepository {
    *
    * @return vacío si el evento ya se había procesado; en ese caso no crea nada.
    */
-  Optional<NotificationRecordData> createPending(NewNotificationData notification);
+  Optional<Notification> createPending(UUID eventId, Notification notification);
 
-  /** {@code nextAttemptAt} es nulo cuando ya no habrá más intentos. */
-  NotificationRecordData recordAttempt(
-      Long notificationId,
-      NotificationStatus status,
-      int attempts,
-      OffsetDateTime attemptedAt,
-      OffsetDateTime nextAttemptAt,
-      String failureSummary);
+  /** Guarda el estado y los intentos de una notificación que ya existe. */
+  void saveAttempt(Notification notification);
 
   /** Notificaciones pendientes cuyo siguiente intento ya corresponde. */
-  List<NotificationRecordData> findPendingToRetry(OffsetDateTime now, int limit);
+  List<Notification> findPendingToRetry(OffsetDateTime now, int limit);
 
   NotificationLogPage search(NotificationStatus status, String recipientEmail, int page, int size);
 }

@@ -1,6 +1,6 @@
 package com.sa.notificacion.infrastructure.persistence;
 
-import com.sa.notificacion.application.model.NotificationStatus;
+import com.sa.notificacion.domain.NotificationStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
