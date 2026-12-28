@@ -12,8 +12,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sa.elecciones.elections.application.model.CandidacyData;
-import com.sa.elecciones.elections.application.model.ElectionData;
-import com.sa.elecciones.elections.application.model.PartyData;
 import com.sa.elecciones.elections.application.model.UploadedFile;
 import com.sa.elecciones.elections.application.port.out.ICandidacyRepository;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;

@@ -9,8 +9,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.sa.elecciones.elections.application.model.ElectoralTableData;
-import com.sa.elecciones.elections.application.model.ElectionData;
-import com.sa.elecciones.elections.application.model.PollingStationData;
 import com.sa.elecciones.elections.application.port.out.IElectionRepository;
 import com.sa.elecciones.elections.application.port.out.IPollingStationRepository;
 import com.sa.elecciones.elections.domain.ElectionState;

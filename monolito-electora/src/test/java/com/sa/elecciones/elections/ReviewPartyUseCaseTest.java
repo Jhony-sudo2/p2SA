@@ -7,7 +7,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import com.sa.elecciones.elections.application.model.PartyData;
 import com.sa.elecciones.elections.application.model.ReviewCompleted;
